@@ -1,43 +1,97 @@
 @import "tailwindcss";
 
+@theme {
+  --color-success: #15803D;
+  --color-on-success: #FFFFFF;
+  --color-success-container: #DCFCE7;
+  --color-on-success-container: #14532D;
+  --color-warning: #B45309;
+  --color-on-warning: #FFFFFF;
+  --color-warning-container: #FEF3C7;
+  --color-on-warning-container: #78350F;
+
+  --color-light-primary: #005C55;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #0F766E;
+  --color-light-on-primary-container: #FFFFFF;
+  --color-light-secondary: #466460;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #C5E6E1;
+  --color-light-on-secondary-container: #173532;
+  --color-light-tertiary: #7F4025;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #9C573A;
+  --color-light-on-tertiary-container: #FFE5DB;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+
+  --color-light-background: #F7FAF8;
+  --color-light-on-background: #181C1C;
+  --color-light-surface: #F7FAF8;
+  --color-light-surface-dim: #D7DBD9;
+  --color-light-surface-bright: #F7FAF8;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F1F4F3;
+  --color-light-surface-container: #EBEFED;
+  --color-light-surface-container-high: #E5E9E7;
+  --color-light-surface-container-highest: #E0E3E1;
+  --color-light-on-surface: #181C1C;
+  --color-light-surface-variant: #D9E5E2;
+  --color-light-on-surface-variant: #3E4947;
+  --color-light-outline: #6E7977;
+  --color-light-outline-variant: #BDC9C6;
+  --color-light-inverse-surface: #2D3130;
+  --color-light-inverse-on-surface: #EEF1F0;
+  --color-light-inverse-primary: #80D5CB;
+
+  --font-display: "Mulish", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-headline: "Mulish", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-title: "Instrument Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-body: "Instrument Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-label: "Instrument Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: 6px;
+  --radius-DEFAULT: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+}
+
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 140 23% 98%;
+    --foreground: 180 8% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --primary: 175 77% 26%;
+    --card-foreground: 180 8% 10%;
+    --primary: 175 100% 18%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 94%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
+    --secondary: 156 14% 95%;
+    --secondary-foreground: 173 39% 15%;
+    --muted: 156 14% 95%;
+    --muted-foreground: 170 8% 26%;
+    --accent: 165 21% 87%;
+    --accent-foreground: 175 100% 18%;
+    --destructive: 0 75% 42%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 175 77% 26%;
-    --radius: 0.75rem;
+    --border: 165 11% 77%;
+    --input: 165 11% 77%;
+    --ring: 175 100% 18%;
+    --radius: 0.625rem;
   }
 
   * {
-    border-color: hsl(var(--border));
+    border-color: var(--color-light-outline-variant);
     -webkit-tap-highlight-color: transparent;
   }
 
   html,
   body {
-    font-family:
-      system-ui,
-      -apple-system,
-      "Segoe UI",
-      Roboto,
-      "Noto Sans",
-      "Noto Sans Devanagari",
-      "Noto Sans Kannada",
-      sans-serif;
+    font-family: var(--font-body);
+    background-color: var(--color-light-surface);
+    color: var(--color-light-on-surface);
     overscroll-behavior-y: contain;
   }
 }
