@@ -15,7 +15,12 @@ export function BottomNav() {
   const activeTab = useAppStore((s) => s.activeTab);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
 
-  if (activeTab === 'add_transaction' || activeTab === 'sync' || activeTab === 'login') {
+  if (
+    activeTab === 'add_transaction' ||
+    activeTab === 'barcode_scanner' ||
+    activeTab === 'sync' ||
+    activeTab === 'login'
+  ) {
     return null;
   }
 

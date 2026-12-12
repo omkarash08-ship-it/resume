@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowUpDown, Package, Plus, Search } from 'lucide-react';
+import { ArrowUpDown, Package, Pencil, Plus, ScanBarcode, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { ProductFormDialog } from '@/components/dialogs/ProductFormDialog';
@@ -22,11 +22,13 @@ export function InventoryScreen() {
   const { t } = useTranslation();
   const selectedProductId = useAppStore((s) => s.selectedProductId);
   const openProduct = useAppStore((s) => s.openProduct);
+  const openBarcodeScanner = useAppStore((s) => s.openBarcodeScanner);
   const goBack = useAppStore((s) => s.goBack);
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<StockFilter>('all');
   const [productDialogOpen, setProductDialogOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [movementTarget, setMovementTarget] = useState<{
     product: Product;
     type: 'purchase_in' | 'adjustment_in' | 'adjustment_out';
@@ -68,7 +70,10 @@ export function InventoryScreen() {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
       const matchesQuery =
-        !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.barcode.toLowerCase().includes(q);
       if (!matchesQuery) return false;
       const stockMilli = stockMap.get(p.id) ?? 0;
       if (filter === 'out') return stockMilli <= 0;
@@ -100,27 +105,41 @@ export function InventoryScreen() {
                 <h2 className="font-headline text-lg font-bold text-light-on-surface">
                   {selectedProduct.name}
                 </h2>
-                {selectedProduct.sku && (
+                {(selectedProduct.barcode || selectedProduct.sku) && (
                   <p className="font-mono text-xs text-light-on-surface-variant">
-                    {selectedProduct.sku}
+                    {[selectedProduct.barcode, selectedProduct.sku].filter(Boolean).join(' · ')}
                   </p>
                 )}
               </div>
-              <Badge
-                variant={
-                  currentStock <= 0
-                    ? 'destructive'
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t('barcode.editProductBtn')}
+                  onClick={() => {
+                    setEditingProduct(selectedProduct);
+                    setProductDialogOpen(true);
+                  }}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Badge
+                  variant={
+                    currentStock <= 0
+                      ? 'destructive'
+                      : currentStock <= selectedProduct.low_stock_threshold_milli
+                        ? 'amber'
+                        : 'emerald'
+                  }
+                >
+                  {currentStock <= 0
+                    ? t('inventory.outOfStock')
                     : currentStock <= selectedProduct.low_stock_threshold_milli
-                      ? 'amber'
-                      : 'emerald'
-                }
-              >
-                {currentStock <= 0
-                  ? t('inventory.outOfStock')
-                  : currentStock <= selectedProduct.low_stock_threshold_milli
-                    ? t('inventory.lowStock')
-                    : t('inventory.inStock')}
-              </Badge>
+                      ? t('inventory.lowStock')
+                      : t('inventory.inStock')}
+                </Badge>
+              </div>
             </div>
 
             <div className="flex items-baseline justify-between rounded-[12px] bg-light-surface-container-low p-3">
@@ -139,6 +158,14 @@ export function InventoryScreen() {
                 <p className="font-headline text-base font-bold tabular-nums text-light-primary">
                   {formatPaiseToINR(selectedProduct.unit_price_paise, { alwaysShowPaise: true })}
                 </p>
+                {selectedProduct.purchase_price_paise > 0 && (
+                  <p className="font-mono text-[11px] tabular-nums text-light-on-surface-variant">
+                    {t('barcode.purchaseShort')}:{' '}
+                    {formatPaiseToINR(selectedProduct.purchase_price_paise, {
+                      alwaysShowPaise: true,
+                    })}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -214,6 +241,14 @@ export function InventoryScreen() {
             if (!open) setMovementTarget(null);
           }}
         />
+        <ProductFormDialog
+          open={productDialogOpen}
+          onOpenChange={(open) => {
+            setProductDialogOpen(open);
+            if (!open) setEditingProduct(null);
+          }}
+          existingProduct={editingProduct}
+        />
       </div>
     );
   }
@@ -237,14 +272,28 @@ export function InventoryScreen() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setProductDialogOpen(true)}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-light-primary px-3 py-2 font-label text-xs font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{t('inventory.addProduct')}</span>
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => openBarcodeScanner('inventory')}
+            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[10px] border border-light-primary bg-light-surface-variant px-2.5 py-2 font-label text-xs font-semibold text-light-primary transition-colors duration-120 hover:opacity-90"
+          >
+            <ScanBarcode className="h-4 w-4" aria-hidden="true" />
+            <span>{t('inventory.scanBarcode')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEditingProduct(null);
+              setProductDialogOpen(true);
+            }}
+            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[10px] bg-light-primary px-2.5 py-2 font-label text-xs font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('inventory.addProduct')}</span>
+          </button>
+        </div>
       </div>
 
       {/* Search & Filter Chips */}
@@ -303,14 +352,27 @@ export function InventoryScreen() {
           <p className="mt-1 max-w-xs font-body text-xs text-light-on-surface-variant">
             {t('inventory.emptySubtitle')}
           </p>
-          <button
-            type="button"
-            onClick={() => setProductDialogOpen(true)}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-[10px] bg-light-primary px-3.5 py-2 font-label text-xs font-semibold text-light-on-primary"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{t('inventory.addProduct')}</span>
-          </button>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => openBarcodeScanner('inventory')}
+              className="inline-flex items-center gap-1.5 rounded-[10px] border border-light-primary bg-light-surface-variant px-3.5 py-2 font-label text-xs font-semibold text-light-primary"
+            >
+              <ScanBarcode className="h-4 w-4" aria-hidden="true" />
+              <span>{t('inventory.scanBarcode')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProduct(null);
+                setProductDialogOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-[10px] bg-light-primary px-3.5 py-2 font-label text-xs font-semibold text-light-on-primary"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{t('inventory.addProduct')}</span>
+            </button>
+          </div>
         </div>
       ) : (
         <section aria-label="Stock items" className="flex flex-col gap-2">
@@ -337,7 +399,7 @@ export function InventoryScreen() {
                     {isLow && <Badge variant="amber">{t('inventory.lowStock')}</Badge>}
                   </div>
                   <p className="font-mono text-[11px] font-medium text-light-on-surface-variant tabular-nums">
-                    {product.sku ? `${product.sku} · ` : ''}
+                    {product.barcode ? `${product.barcode} · ` : product.sku ? `${product.sku} · ` : ''}
                     {formatPaiseToINR(product.unit_price_paise, { alwaysShowPaise: true })} /{' '}
                     {t(`units.${product.unit}`)}
                   </p>
@@ -376,7 +438,14 @@ export function InventoryScreen() {
         </section>
       )}
 
-      <ProductFormDialog open={productDialogOpen} onOpenChange={setProductDialogOpen} />
+      <ProductFormDialog
+        open={productDialogOpen}
+        onOpenChange={(open) => {
+          setProductDialogOpen(open);
+          if (!open) setEditingProduct(null);
+        }}
+        existingProduct={editingProduct}
+      />
       <StockMovementDialog
         product={movementTarget?.product ?? null}
         defaultType={movementTarget?.type}

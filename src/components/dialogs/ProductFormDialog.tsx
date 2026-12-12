@@ -14,6 +14,7 @@ import {
 import { db } from '@/db/database';
 import { createProduct, updateProductMetadata } from '@/db/repository';
 import type { Product, ProductUnit } from '@/db/schemas';
+import { isValidBarcode, normalizeBarcode } from '@/lib/barcode';
 import { paiseToInputString, parseRupeesToPaise } from '@/lib/money';
 import { milliToInputString, parseQuantityToMilli } from '@/lib/quantity';
 import { useAppStore } from '@/store/appStore';
@@ -22,6 +23,8 @@ interface ProductFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   existingProduct?: Product | null;
+  defaultBarcode?: string;
+  onSaved?: (product: Product) => void;
 }
 
 const UNITS: ProductUnit[] = ['pcs', 'kg', 'g', 'l', 'ml', 'pack'];
@@ -30,14 +33,18 @@ export function ProductFormDialog({
   open,
   onOpenChange,
   existingProduct,
+  defaultBarcode,
+  onSaved,
 }: ProductFormDialogProps) {
   const { t } = useTranslation();
   const deviceId = useAppStore((s) => s.deviceId);
   const runSync = useAppStore((s) => s.runSync);
 
   const [name, setName] = useState('');
+  const [barcode, setBarcode] = useState('');
   const [sku, setSku] = useState('');
   const [unit, setUnit] = useState<ProductUnit>('pcs');
+  const [purchasePriceInput, setPurchasePriceInput] = useState('0');
   const [priceInput, setPriceInput] = useState('');
   const [lowThresholdInput, setLowThresholdInput] = useState('5');
   const [openingStockInput, setOpeningStockInput] = useState('0');
@@ -47,8 +54,12 @@ export function ProductFormDialog({
   useEffect(() => {
     if (open) {
       setName(existingProduct?.name ?? '');
+      setBarcode(existingProduct?.barcode ?? defaultBarcode ?? '');
       setSku(existingProduct?.sku ?? '');
       setUnit(existingProduct?.unit ?? 'pcs');
+      setPurchasePriceInput(
+        existingProduct ? paiseToInputString(existingProduct.purchase_price_paise) : '0',
+      );
       setPriceInput(
         existingProduct ? paiseToInputString(existingProduct.unit_price_paise) : '',
       );
@@ -58,12 +69,24 @@ export function ProductFormDialog({
       setOpeningStockInput('0');
       setError(null);
     }
-  }, [open, existingProduct]);
+  }, [open, existingProduct, defaultBarcode]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) {
       setError(t('errors.productRequired'));
+      return;
+    }
+
+    const cleanedBarcode = normalizeBarcode(barcode);
+    if (cleanedBarcode && !isValidBarcode(cleanedBarcode)) {
+      setError(t('barcode.invalidBarcode'));
+      return;
+    }
+
+    const purchasePaise = parseRupeesToPaise(purchasePriceInput || '0');
+    if (purchasePaise === null || purchasePaise < 0) {
+      setError(t('errors.invalidAmount'));
       return;
     }
 
@@ -88,26 +111,31 @@ export function ProductFormDialog({
     setSubmitting(true);
     setError(null);
     try {
+      let saved: Product;
       if (existingProduct) {
-        await updateProductMetadata(
+        saved = await updateProductMetadata(
           db,
           existingProduct.id,
           {
             name: name.trim(),
             sku: sku.trim(),
+            barcode: cleanedBarcode,
             unit,
+            purchasePricePaise: purchasePaise,
             unitPricePaise: pricePaise,
             lowStockThresholdMilli: thresholdMilli,
           },
           deviceId,
         );
       } else {
-        await createProduct(
+        saved = await createProduct(
           db,
           {
             name: name.trim(),
             sku: sku.trim(),
+            barcode: cleanedBarcode,
             unit,
+            purchasePricePaise: purchasePaise,
             unitPricePaise: pricePaise,
             lowStockThresholdMilli: thresholdMilli,
             openingStockMilli: openingMilli,
@@ -115,10 +143,15 @@ export function ProductFormDialog({
           deviceId,
         );
       }
+      onSaved?.(saved);
       onOpenChange(false);
       void runSync();
-    } catch {
-      setError(t('errors.generic'));
+    } catch (err) {
+      if (err instanceof Error && err.message === 'DUPLICATE_BARCODE') {
+        setError(t('barcode.duplicateBarcode'));
+      } else {
+        setError(t('errors.generic'));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -128,7 +161,9 @@ export function ProductFormDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent closeLabel={t('forms.cancel')}>
         <DialogHeader>
-          <DialogTitle>{t('inventory.addProduct')}</DialogTitle>
+          <DialogTitle>
+            {existingProduct ? t('barcode.editProductBtn') : t('inventory.addProduct')}
+          </DialogTitle>
         </DialogHeader>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
@@ -140,6 +175,17 @@ export function ProductFormDialog({
               onChange={(e) => setName(e.target.value)}
               placeholder={t('inventory.productNamePlaceholder')}
               autoFocus
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="prod-barcode">{t('inventory.barcode')}</Label>
+            <Input
+              id="prod-barcode"
+              value={barcode}
+              onChange={(e) => setBarcode(e.target.value)}
+              placeholder={t('inventory.barcodePlaceholder')}
+              className="font-mono"
             />
           </div>
 
@@ -173,6 +219,17 @@ export function ProductFormDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
+              <Label htmlFor="prod-purchase-price">{t('inventory.purchasePrice')}</Label>
+              <Input
+                id="prod-purchase-price"
+                inputMode="decimal"
+                value={purchasePriceInput}
+                onChange={(e) => setPurchasePriceInput(e.target.value)}
+                placeholder={t('forms.amountPlaceholder')}
+              />
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="prod-price">{t('inventory.sellingPrice')}</Label>
               <Input
                 id="prod-price"
@@ -182,7 +239,9 @@ export function ProductFormDialog({
                 placeholder={t('forms.amountPlaceholder')}
               />
             </div>
+          </div>
 
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="prod-threshold">{t('inventory.lowStockAlert')}</Label>
               <Input
@@ -192,21 +251,21 @@ export function ProductFormDialog({
                 onChange={(e) => setLowThresholdInput(e.target.value)}
               />
             </div>
+
+            {!existingProduct && (
+              <div className="space-y-1.5">
+                <Label htmlFor="prod-opening">{t('inventory.openingStock')}</Label>
+                <Input
+                  id="prod-opening"
+                  inputMode="decimal"
+                  value={openingStockInput}
+                  onChange={(e) => setOpeningStockInput(e.target.value)}
+                />
+              </div>
+            )}
           </div>
 
-          {!existingProduct && (
-            <div className="space-y-1.5">
-              <Label htmlFor="prod-opening">{t('inventory.openingStock')}</Label>
-              <Input
-                id="prod-opening"
-                inputMode="decimal"
-                value={openingStockInput}
-                onChange={(e) => setOpeningStockInput(e.target.value)}
-              />
-            </div>
-          )}
-
-          {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
+          {error && <p className="text-xs font-medium text-light-error">{error}</p>}
 
           <div className="flex gap-2 pt-1">
             <Button

@@ -29,7 +29,9 @@ CREATE TABLE IF NOT EXISTS public.products (
   id UUID PRIMARY KEY,
   name TEXT NOT NULL,
   sku TEXT NOT NULL DEFAULT '',
+  barcode TEXT NOT NULL DEFAULT '',
   unit TEXT NOT NULL CHECK (unit IN ('pcs', 'kg', 'g', 'l', 'ml', 'pack')),
+  purchase_price_paise BIGINT NOT NULL DEFAULT 0 CHECK (purchase_price_paise >= 0),
   unit_price_paise BIGINT NOT NULL CHECK (unit_price_paise >= 0),
   low_stock_threshold_milli BIGINT NOT NULL CHECK (low_stock_threshold_milli >= 0),
   created_at TIMESTAMPTZ NOT NULL,
@@ -39,6 +41,10 @@ CREATE TABLE IF NOT EXISTS public.products (
   deleted_at TIMESTAMPTZ NULL,
   server_seq BIGINT NOT NULL DEFAULT nextval('sync_server_seq')
 );
+
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS barcode TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS purchase_price_paise BIGINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_products_barcode ON public.products(barcode) WHERE barcode <> '' AND deleted_at IS NULL;
 
 -- 3. Append-only Ledger Entries
 CREATE TABLE IF NOT EXISTS public.ledger_entries (
@@ -189,9 +195,10 @@ BEGIN
       WHERE (EXCLUDED.updated_at, EXCLUDED.device_id::TEXT) > (public.customers.updated_at, public.customers.device_id::TEXT);
 
     ELSIF tbl = 'products' THEN
-      INSERT INTO public.products (id, name, sku, unit, unit_price_paise, low_stock_threshold_milli, created_at, updated_at, device_id, synced, deleted_at, server_seq)
+      INSERT INTO public.products (id, name, sku, barcode, unit, purchase_price_paise, unit_price_paise, low_stock_threshold_milli, created_at, updated_at, device_id, synced, deleted_at, server_seq)
       VALUES (
-        (rec->>'id')::UUID, rec->>'name', COALESCE(rec->>'sku',''), rec->>'unit',
+        (rec->>'id')::UUID, rec->>'name', COALESCE(rec->>'sku',''), COALESCE(rec->>'barcode',''), rec->>'unit',
+        COALESCE(NULLIF(rec->>'purchase_price_paise','')::BIGINT, 0),
         (rec->>'unit_price_paise')::BIGINT, (rec->>'low_stock_threshold_milli')::BIGINT,
         (rec->>'created_at')::TIMESTAMPTZ, (rec->>'updated_at')::TIMESTAMPTZ, (rec->>'device_id')::UUID,
         TRUE, NULLIF(rec->>'deleted_at','')::TIMESTAMPTZ, nextval('sync_server_seq')
@@ -199,7 +206,9 @@ BEGIN
       ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
         sku = EXCLUDED.sku,
+        barcode = EXCLUDED.barcode,
         unit = EXCLUDED.unit,
+        purchase_price_paise = EXCLUDED.purchase_price_paise,
         unit_price_paise = EXCLUDED.unit_price_paise,
         low_stock_threshold_milli = EXCLUDED.low_stock_threshold_milli,
         updated_at = EXCLUDED.updated_at,

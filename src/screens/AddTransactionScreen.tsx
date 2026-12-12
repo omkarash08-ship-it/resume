@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowDown, ArrowLeft, ArrowUp, Package, Plus, Trash2, UserPlus } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Package, Plus, ScanBarcode, Trash2, UserPlus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
 import { calculateCustomerBalancesMap } from '@/db/calculations';
@@ -16,22 +16,19 @@ import {
 import { parseQuantityToMilli } from '@/lib/quantity';
 import { cn, getInitials } from '@/lib/utils';
 import { generateUUID } from '@/lib/uuid';
-import { useAppStore } from '@/store/appStore';
-
-interface DraftSaleLine {
-  key: string;
-  productId: string;
-  qtyInput: string;
-  unitPriceInput: string;
-}
+import { type DraftSaleLine, useAppStore } from '@/store/appStore';
 
 export function AddTransactionScreen() {
   const { t } = useTranslation();
   const deviceId = useAppStore((s) => s.deviceId);
   const goBack = useAppStore((s) => s.goBack);
   const runSync = useAppStore((s) => s.runSync);
+  const openBarcodeScanner = useAppStore((s) => s.openBarcodeScanner);
+  const consumeScannedSaleProduct = useAppStore((s) => s.consumeScannedSaleProduct);
+  const setAddTxDraft = useAppStore((s) => s.setAddTxDraft);
   const initialDirection = useAppStore((s) => s.addTxDirection);
   const initialCustomerId = useAppStore((s) => s.addTxCustomerId);
+  const initialLines = useAppStore((s) => s.addTxLines);
 
   const customers = useLiveQuery(
     () => db.customers.filter((c) => c.deleted_at === null).sortBy('name'),
@@ -58,10 +55,36 @@ export function AddTransactionScreen() {
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
   const [amountInput, setAmountInput] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
-  const [lines, setLines] = useState<DraftSaleLine[]>([]);
+  const [lines, setLines] = useState<DraftSaleLine[]>(initialLines);
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const scannedId = consumeScannedSaleProduct();
+    if (!scannedId) return;
+    const prod = productMap.get(scannedId);
+    if (!prod) return;
+
+    setLines((prev) => {
+      const existing = prev.find((l) => l.productId === scannedId);
+      if (existing) {
+        const nextQty = (Number.parseFloat(existing.qtyInput) || 0) + 1;
+        return prev.map((l) =>
+          l.key === existing.key ? { ...l, qtyInput: String(nextQty) } : l,
+        );
+      }
+      return [
+        ...prev,
+        {
+          key: generateUUID(),
+          productId: prod.id,
+          qtyInput: '1',
+          unitPriceInput: paiseToInputString(prod.unit_price_paise),
+        },
+      ];
+    });
+  }, [consumeScannedSaleProduct, productMap]);
 
   useEffect(() => {
     const firstCustomer = customers[0];
@@ -401,7 +424,7 @@ export function AddTransactionScreen() {
         </section>
 
         {/* Linked Inventory Movement (Credit Sale only) */}
-        {direction === 'credit_sale' && products.length > 0 && (
+        {direction === 'credit_sale' && (
           <section className="flex flex-col gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -410,14 +433,29 @@ export function AddTransactionScreen() {
                   {t('forms.attachItems')}
                 </span>
               </div>
-              <button
-                type="button"
-                onClick={handleAddLine}
-                className="inline-flex items-center gap-1 rounded-full bg-light-surface-variant px-2.5 py-0.5 font-label text-[11px] font-semibold text-light-primary"
-              >
-                <Plus className="h-3 w-3" aria-hidden="true" />
-                <span>{t('forms.addLineItem')}</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddTxDraft({ direction, customerId, lines });
+                    openBarcodeScanner('sale');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full border border-light-primary bg-light-surface-variant px-2.5 py-0.5 font-label text-[11px] font-semibold text-light-primary"
+                >
+                  <ScanBarcode className="h-3 w-3" aria-hidden="true" />
+                  <span>{t('inventory.scanBarcode')}</span>
+                </button>
+                {products.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleAddLine}
+                    className="inline-flex items-center gap-1 rounded-full bg-light-surface-variant px-2.5 py-0.5 font-label text-[11px] font-semibold text-light-primary"
+                  >
+                    <Plus className="h-3 w-3" aria-hidden="true" />
+                    <span>{t('forms.addLineItem')}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             {lines.length > 0 && (

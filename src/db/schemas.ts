@@ -28,7 +28,9 @@ export type ProductUnit = z.infer<typeof ProductUnitSchema>;
 export const ProductSchema = BaseRecordSchema.extend({
   name: z.string().trim().min(1).max(120),
   sku: z.string().trim().max(64).default(''),
+  barcode: z.string().trim().max(64).default(''),
   unit: ProductUnitSchema,
+  purchase_price_paise: z.number().int().nonnegative().default(0),
   unit_price_paise: z.number().int().nonnegative(),
   low_stock_threshold_milli: z.number().int().nonnegative(),
 });

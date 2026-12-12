@@ -23,6 +23,7 @@ import {
   type SyncEntityTable,
   type SyncOperationType,
 } from './schemas';
+import { normalizeBarcode } from '@/lib/barcode';
 import { multiplyPaiseByMilliQuantity } from '@/lib/money';
 import { nowISO } from '@/lib/utils';
 import { generateUUID, getOrCreateDeviceId } from '@/lib/uuid';
@@ -192,11 +193,50 @@ export async function softDeleteCustomer(
 export interface CreateProductInput {
   name: string;
   sku?: string;
+  barcode?: string;
   unit: ProductUnit;
+  purchasePricePaise?: number;
   unitPricePaise: number;
   lowStockThresholdMilli: number;
   openingStockMilli?: number;
   openingNote?: string;
+}
+
+async function assertUniqueProductBarcode(
+  db: LedgerDatabase,
+  barcode: string,
+  excludeProductId?: string,
+): Promise<void> {
+  if (!barcode) return;
+  const conflict = await db.products
+    .where('barcode')
+    .equals(barcode)
+    .filter((p) => p.deleted_at === null && p.id !== excludeProductId)
+    .first();
+  if (conflict) {
+    throw new Error('DUPLICATE_BARCODE');
+  }
+}
+
+export async function findProductByBarcode(
+  db: LedgerDatabase,
+  rawBarcode: string,
+): Promise<Product | null> {
+  const code = normalizeBarcode(rawBarcode);
+  if (!code) return null;
+
+  const byBarcode = await db.products
+    .where('barcode')
+    .equals(code)
+    .filter((p) => p.deleted_at === null)
+    .first();
+  if (byBarcode) return byBarcode;
+
+  const lower = code.toLowerCase();
+  const bySku = await db.products
+    .filter((p) => p.deleted_at === null && p.sku.trim().toLowerCase() === lower)
+    .first();
+  return bySku ?? null;
 }
 
 export async function createProduct(
@@ -205,11 +245,14 @@ export async function createProduct(
   deviceId = getOrCreateDeviceId(),
 ): Promise<Product> {
   const now = nowISO();
+  const normalizedBarcode = normalizeBarcode(input.barcode ?? '');
   const product = ProductSchema.parse({
     id: generateUUID(),
     name: input.name,
     sku: input.sku ?? '',
+    barcode: normalizedBarcode,
     unit: input.unit,
+    purchase_price_paise: input.purchasePricePaise ?? 0,
     unit_price_paise: input.unitPricePaise,
     low_stock_threshold_milli: input.lowStockThresholdMilli,
     created_at: now,
@@ -223,6 +266,7 @@ export async function createProduct(
     'rw',
     [db.products, db.stock_movements, db.sync_outbox, db.sync_state],
     async () => {
+      await assertUniqueProductBarcode(db, normalizedBarcode);
       await db.products.add(product);
       await enqueueOutbox(db, 'products', product.id, 'insert', product, deviceId, now);
 
@@ -271,11 +315,17 @@ export async function updateProductMetadata(
       throw new Error('PRODUCT_NOT_FOUND');
     }
 
+    const nextBarcode =
+      patch.barcode !== undefined ? normalizeBarcode(patch.barcode) : existing.barcode;
+    await assertUniqueProductBarcode(db, nextBarcode, productId);
+
     const updated = ProductSchema.parse({
       ...existing,
       name: patch.name ?? existing.name,
       sku: patch.sku ?? existing.sku,
+      barcode: nextBarcode,
       unit: patch.unit ?? existing.unit,
+      purchase_price_paise: patch.purchasePricePaise ?? existing.purchase_price_paise,
       unit_price_paise: patch.unitPricePaise ?? existing.unit_price_paise,
       low_stock_threshold_milli:
         patch.lowStockThresholdMilli ?? existing.low_stock_threshold_milli,
@@ -315,7 +365,7 @@ export interface RecordStockMovementInput {
   productId: string;
   movementType: Extract<
     StockMovementType,
-    'opening' | 'purchase_in' | 'adjustment_in' | 'adjustment_out'
+    'opening' | 'purchase_in' | 'sale_out' | 'adjustment_in' | 'adjustment_out'
   >;
   quantityMilli: number;
   note?: string;
@@ -331,7 +381,9 @@ export async function recordStockMovement(
   }
   const now = nowISO();
   const signedDelta =
-    input.movementType === 'adjustment_out' ? -input.quantityMilli : input.quantityMilli;
+    input.movementType === 'adjustment_out' || input.movementType === 'sale_out'
+      ? -input.quantityMilli
+      : input.quantityMilli;
 
   const movement = StockMovementSchema.parse({
     id: generateUUID(),

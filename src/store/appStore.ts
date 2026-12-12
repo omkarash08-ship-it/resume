@@ -12,14 +12,22 @@ export type AppTab =
   | 'settings'
   | 'sync'
   | 'add_transaction'
+  | 'barcode_scanner'
   | 'login';
 
 export type CustomerFilter = 'all' | 'due' | 'settled';
 
+export interface DraftSaleLine {
+  key: string;
+  productId: string;
+  qtyInput: string;
+  unitPriceInput: string;
+}
+
 const MAX_HISTORY = 20;
 
 function pushHistory(history: AppTab[], tab: AppTab): AppTab[] {
-  if (tab === 'add_transaction' || tab === 'sync' || tab === 'login') {
+  if (tab === 'sync' || tab === 'login' || tab === 'barcode_scanner') {
     return history;
   }
   if (history[history.length - 1] === tab) {
@@ -40,6 +48,9 @@ interface AppState {
   customerFilter: CustomerFilter;
   addTxDirection: 'credit_sale' | 'payment';
   addTxCustomerId: string | null;
+  addTxLines: DraftSaleLine[];
+  scannerPurpose: 'inventory' | 'sale';
+  scannedSaleProductId: string | null;
   browserOnline: boolean;
   simulatedOffline: boolean;
   syncStatus: 'idle' | 'syncing' | 'error';
@@ -59,6 +70,14 @@ interface AppState {
     direction?: 'credit_sale' | 'payment';
     customerId?: string | null;
   }) => void;
+  setAddTxDraft: (patch: {
+    direction?: 'credit_sale' | 'payment';
+    customerId?: string | null;
+    lines?: DraftSaleLine[];
+  }) => void;
+  openBarcodeScanner: (purpose?: 'inventory' | 'sale') => void;
+  pickScannedProductForSale: (productId: string) => void;
+  consumeScannedSaleProduct: () => string | null;
   setCustomerFilter: (filter: CustomerFilter) => void;
   setBrowserOnline: (online: boolean) => void;
   setSimulatedOffline: (offline: boolean) => void;
@@ -77,6 +96,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   customerFilter: 'all',
   addTxDirection: 'credit_sale',
   addTxCustomerId: null,
+  addTxLines: [],
+  scannerPurpose: 'inventory',
+  scannedSaleProductId: null,
   browserOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   simulatedOffline: false,
   syncStatus: 'idle',
@@ -230,7 +252,42 @@ export const useAppStore = create<AppState>((set, get) => ({
       tabHistory: pushHistory(tabHistory, activeTab),
       addTxDirection: opts?.direction ?? 'credit_sale',
       addTxCustomerId: opts?.customerId ?? null,
+      addTxLines: [],
+      scannedSaleProductId: null,
     });
+  },
+
+  setAddTxDraft: (patch) =>
+    set((state) => ({
+      addTxDirection: patch.direction ?? state.addTxDirection,
+      addTxCustomerId:
+        patch.customerId !== undefined ? patch.customerId : state.addTxCustomerId,
+      addTxLines: patch.lines ?? state.addTxLines,
+    })),
+
+  openBarcodeScanner: (purpose = 'inventory') => {
+    const { activeTab, tabHistory } = get();
+    set({
+      activeTab: 'barcode_scanner',
+      scannerPurpose: purpose,
+      tabHistory: pushHistory(tabHistory, activeTab),
+    });
+  },
+
+  pickScannedProductForSale: (productId) => {
+    set({
+      scannedSaleProductId: productId,
+      activeTab: 'add_transaction',
+      scannerPurpose: 'inventory',
+    });
+  },
+
+  consumeScannedSaleProduct: () => {
+    const id = get().scannedSaleProductId;
+    if (id !== null) {
+      set({ scannedSaleProductId: null });
+    }
+    return id;
   },
 
   setCustomerFilter: (customerFilter) => set({ customerFilter }),

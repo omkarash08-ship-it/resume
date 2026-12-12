@@ -215,4 +215,86 @@ describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock,
       });
     }
   });
+
+  it('registers a new product from manual barcode scan, adds and reduces stock offline, and displays low-stock alert', async () => {
+    setStoredPin('112233');
+    useAppStore.getState().unlockApp();
+
+    render(<App />);
+
+    fireEvent.click(screen.getByText('Stock'));
+    await waitFor(() => {
+      expect(screen.getAllByText('Scan Barcode').length).toBeGreaterThan(0);
+    });
+
+    const scanButtons = screen.getAllByText('Scan Barcode');
+    fireEvent.click(scanButtons[0]!);
+    await waitFor(() => {
+      expect(screen.getByText('Barcode Scanner')).toBeInTheDocument();
+    });
+
+    // Lookup unregistered EAN-13 barcode manually
+    fireEvent.change(screen.getByLabelText('Manual Barcode Entry'), {
+      target: { value: '8901030895524' },
+    });
+    fireEvent.click(screen.getByText('Find'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Product Not Found')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Add Product with Barcode'));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Product Name')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('Product Name'), {
+      target: { value: 'Parle-G Gold' },
+    });
+    fireEvent.change(screen.getByLabelText('Purchase Price (₹)'), {
+      target: { value: '8' },
+    });
+    fireEvent.change(screen.getByLabelText('Selling Price (₹)'), {
+      target: { value: '10' },
+    });
+    fireEvent.change(screen.getByLabelText('Min Stock Level'), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByLabelText('Available Opening Stock'), {
+      target: { value: '5' },
+    });
+    fireEvent.click(screen.getByText('Save'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Parle-G Gold')).toBeInTheDocument();
+    });
+    expect(screen.getByText('EAN-13')).toBeInTheDocument();
+
+    // Add 3 pcs -> 8 pcs
+    fireEvent.change(screen.getByLabelText('Quantity (pcs)'), { target: { value: '3' } });
+    fireEvent.click(screen.getByText('Add Stock'));
+    await waitFor(() => {
+      expect(screen.getByText('Added 3 pcs to Parle-G Gold.')).toBeInTheDocument();
+    });
+
+    // Reduce 4 pcs -> 4 pcs (triggers Low Stock <= 5 pcs)
+    fireEvent.change(screen.getByLabelText('Quantity (pcs)'), { target: { value: '4' } });
+    fireEvent.click(screen.getByText('Sell Product'));
+    await waitFor(() => {
+      expect(screen.getByText(/Reduced 4 pcs from Parle-G Gold\./)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Low Stock \(4 \/ 5 pcs\)/)).toBeInTheDocument();
+
+    // Hidden pre-fed barcode 8902335014672 is not shown until scanned, then shows Bourbon Biscuits
+    expect(screen.queryByText('Bourbon Biscuits')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Manual Barcode Entry'), {
+      target: { value: '8902335014672' },
+    });
+    fireEvent.click(screen.getByText('Find'));
+    await waitFor(() => {
+      expect(screen.getByText('Bourbon Biscuits')).toBeInTheDocument();
+      expect(screen.getByText('50 pcs')).toBeInTheDocument();
+      expect(screen.getByText('₹20.00')).toBeInTheDocument();
+    });
+  });
 });

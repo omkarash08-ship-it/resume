@@ -6,6 +6,7 @@ import { BottomNav } from '@/components/BottomNav';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { StatusHeader } from '@/components/StatusHeader';
 import { AddTransactionScreen } from '@/screens/AddTransactionScreen';
+import { BarcodeScannerScreen } from '@/screens/BarcodeScannerScreen';
 import { CustomerDetailScreen } from '@/screens/CustomerDetailScreen';
 import { CustomersScreen } from '@/screens/CustomersScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
@@ -87,6 +88,18 @@ export function App() {
         <MotionConfig reducedMotion="user">
           <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
             <AddTransactionScreen />
+          </div>
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
+
+  if (activeTab === 'barcode_scanner') {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
+            <BarcodeScannerScreen />
           </div>
         </MotionConfig>
       </LazyMotion>
