@@ -1,0 +1,8 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# Local environment secrets & Supabase keys
+.env
+.env.local
+.env.*.local

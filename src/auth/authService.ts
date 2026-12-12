@@ -1,7 +1,8 @@
 import type { User } from '@supabase/supabase-js';
 import { db, switchActiveDatabase } from '@/db/database';
-import { DEFAULT_SETTINGS_ID, saveMerchantSettings } from '@/db/repository';
+import { DEFAULT_SETTINGS_ID, DEFAULT_SYNC_STATE_KEY, saveMerchantSettings } from '@/db/repository';
 import { seedSampleProducts } from '@/db/sampleCatalog';
+import { reconcileNow } from '@/sync/reconciler';
 import { getSupabaseClient } from './supabaseClient';
 
 const SESSION_STORAGE_KEY = 'khatastock_auth_session_v1';
@@ -97,10 +98,30 @@ function buildSessionFromUser(
   };
 }
 
-async function ensureLocalMerchantSeeded(session: MerchantSession, deviceId: string): Promise<void> {
+async function ensureLocalMerchantSeeded(
+  session: MerchantSession,
+  deviceId: string,
+  allowInitialPull = true,
+): Promise<void> {
   switchActiveDatabase(session.merchantId);
+
+  if (
+    allowInitialPull &&
+    (await db.products.count()) === 0 &&
+    (typeof navigator === 'undefined' || navigator.onLine)
+  ) {
+    try {
+      await reconcileNow(db, undefined, deviceId, session.merchantId);
+    } catch {
+      // Offline or backend schema not yet applied; proceed with local offline-first state
+    }
+  }
+
+  const syncState = await db.sync_state.where('key').equals(DEFAULT_SYNC_STATE_KEY).first();
+  const hasSyncedHistory = (syncState?.last_pulled_seq ?? 0) > 0;
+
   const existingSettings = await db.merchant_settings.get(DEFAULT_SETTINGS_ID);
-  if (!existingSettings && session.shopName) {
+  if (!existingSettings && !hasSyncedHistory && session.shopName) {
     await saveMerchantSettings(
       db,
       {
@@ -113,7 +134,10 @@ async function ensureLocalMerchantSeeded(session: MerchantSession, deviceId: str
       deviceId,
     );
   }
-  await seedSampleProducts(db, deviceId);
+
+  if (!hasSyncedHistory && (await db.products.count()) === 0) {
+    await seedSampleProducts(db, deviceId);
+  }
 }
 
 export async function signUpMerchant(
@@ -168,7 +192,7 @@ export async function signUpMerchant(
   });
 
   saveCachedMerchantSession(session);
-  await ensureLocalMerchantSeeded(session, deviceId);
+  await ensureLocalMerchantSeeded(session, deviceId, false);
   return { status: 'authenticated', session };
 }
 
@@ -247,7 +271,7 @@ export async function signInMerchant(
   });
 
   saveCachedMerchantSession(session);
-  await ensureLocalMerchantSeeded(session, deviceId);
+  await ensureLocalMerchantSeeded(session, deviceId, true);
   return session;
 }
 
@@ -274,6 +298,11 @@ export async function restoreMerchantSession(deviceId: string): Promise<Merchant
     return null;
   }
 
+  if (typeof navigator !== 'undefined' && !navigator.onLine && cached) {
+    switchActiveDatabase(cached.merchantId);
+    return cached;
+  }
+
   try {
     const { data } = await client.auth.getSession();
     if (data.session?.user) {
@@ -290,7 +319,7 @@ export async function restoreMerchantSession(deviceId: string): Promise<Merchant
         rememberMe: cached?.rememberMe ?? true,
       });
       saveCachedMerchantSession(session);
-      await ensureLocalMerchantSeeded(session, deviceId);
+      await ensureLocalMerchantSeeded(session, deviceId, true);
       return session;
     }
   } catch {
@@ -299,11 +328,6 @@ export async function restoreMerchantSession(deviceId: string): Promise<Merchant
       switchActiveDatabase(cached.merchantId);
       return cached;
     }
-  }
-
-  if (typeof navigator !== 'undefined' && !navigator.onLine && cached) {
-    switchActiveDatabase(cached.merchantId);
-    return cached;
   }
 
   return null;

@@ -62,7 +62,7 @@ export function LoginScreen() {
       void runSync();
     } catch (err) {
       const message = err instanceof Error ? err.message : '';
-      if (message === 'ERR_ACCOUNT_NOT_FOUND') {
+      if (message === 'ERR_ACCOUNT_NOT_FOUND' || message === 'ACCOUNT_NOT_FOUND') {
         setErrorMsg(t('auth.errAccountNotFound'));
       } else if (message === 'SUPABASE_NOT_CONFIGURED') {
         setErrorMsg(t('auth.cloudNotConfiguredBody'));
