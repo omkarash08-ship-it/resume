@@ -10,7 +10,12 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg', 'icons/pwa-192x192.png', 'icons/pwa-512x512.png'],
+      includeAssets: [
+        'icons/icon.svg',
+        'icons/pwa-192x192.png',
+        'icons/pwa-512x512.png',
+        'icons/khatastock-logo.png',
+      ],
       manifest: {
         name: 'KhataStock — Merchant Ledger',
         short_name: 'KhataStock',

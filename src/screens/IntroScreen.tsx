@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -34,7 +33,7 @@ const EMPTY_DIGITS = ['', '', '', '', '', ''];
 
 export function IntroScreen() {
   const { t, i18n } = useTranslation();
-  const unlockApp = useAppStore((s) => s.unlockApp);
+  const beginEnterMain = useAppStore((s) => s.beginEnterMain);
 
   const [step, setStep] = useState<'intro' | 'pin'>('intro');
   const [pinConfigured, setPinConfigured] = useState<boolean>(() => hasConfiguredPin());
@@ -132,7 +131,7 @@ export function IntroScreen() {
       if (enableBiometricOnPin) {
         await tryRegisterBiometric();
       }
-      unlockApp();
+      beginEnterMain();
       return;
     }
 
@@ -140,7 +139,7 @@ export function IntroScreen() {
       if (enableBiometricOnPin && !biometricConfigured) {
         await tryRegisterBiometric();
       }
-      unlockApp();
+      beginEnterMain();
       return;
     }
 
@@ -164,7 +163,7 @@ export function IntroScreen() {
     try {
       const ok = await authenticateBiometricCredential();
       if (ok) {
-        unlockApp();
+        beginEnterMain();
         return;
       }
       setError(t('intro.fingerprintFailed'));
@@ -180,9 +179,11 @@ export function IntroScreen() {
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-light-primary text-light-on-primary">
-            <BookOpen className="h-5 w-5" aria-hidden="true" />
-          </div>
+          <img
+            src="/icons/khatastock-logo.png"
+            alt={t('app.name')}
+            className="h-10 w-10 rounded-[10px]"
+          />
           <div>
             <p className="font-headline text-lg font-bold text-light-on-surface">
               {t('app.name')}

@@ -56,10 +56,22 @@ describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock,
     enterSixDigitPin('123456');
     fireEvent.click(screen.getByText('Set PIN & Continue'));
 
-    // 3. Main page renders live computed receivables from Dexie
+    // 3. Loading screen with uploaded KhataStock icon appears before main page
     await waitFor(() => {
-      expect(screen.getAllByText('Kaveri Mart').length).toBeGreaterThan(0);
+      expect(screen.getByText('Opening your shop ledger...')).toBeInTheDocument();
     });
+    expect(screen.getByRole('img', { name: 'KhataStock' })).toHaveAttribute(
+      'src',
+      '/icons/khatastock-logo.png',
+    );
+
+    // 4. Main page renders live computed receivables from Dexie
+    await waitFor(
+      () => {
+        expect(screen.getAllByText('Kaveri Mart').length).toBeGreaterThan(0);
+      },
+      { timeout: 2500 },
+    );
     expect(screen.getAllByText('₹250.50').length).toBeGreaterThan(0);
 
     // 4. Navigate to Settings and reset the 6-digit PIN
@@ -99,9 +111,12 @@ describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock,
 
     enterSixDigitPin('654321');
     fireEvent.click(screen.getByText('बही-खाता खोलें'));
-    await waitFor(() => {
-      expect(screen.getAllByText('Kaveri Mart').length).toBeGreaterThan(0);
-    });
+    await waitFor(
+      () => {
+        expect(screen.getAllByText('Kaveri Mart').length).toBeGreaterThan(0);
+      },
+      { timeout: 2500 },
+    );
   });
 
   it('enables fingerprint unlock in Settings and unlocks from Intro via WebAuthn', async () => {
@@ -151,9 +166,12 @@ describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock,
       });
       fireEvent.click(screen.getByText('Unlock with Fingerprint'));
 
-      await waitFor(() => {
-        expect(screen.getByText('Net Receivable')).toBeInTheDocument();
-      });
+      await waitFor(
+        () => {
+          expect(screen.getByText('Net Receivable')).toBeInTheDocument();
+        },
+        { timeout: 2500 },
+      );
     } finally {
       Object.defineProperty(window, 'isSecureContext', {
         value: originalSecureContext,

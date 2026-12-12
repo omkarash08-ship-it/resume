@@ -3,6 +3,7 @@ import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from 'motion/
 import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { BottomNav } from '@/components/BottomNav';
+import { LoadingScreen } from '@/components/LoadingScreen';
 import { StatusHeader } from '@/components/StatusHeader';
 import { AddTransactionScreen } from '@/screens/AddTransactionScreen';
 import { CustomerDetailScreen } from '@/screens/CustomerDetailScreen';
@@ -19,6 +20,8 @@ import { useAppStore } from '@/store/appStore';
 export function App() {
   const { t, i18n } = useTranslation();
   const unlocked = useAppStore((s) => s.unlocked);
+  const enteringMain = useAppStore((s) => s.enteringMain);
+  const finishEnterMain = useAppStore((s) => s.finishEnterMain);
   const activeTab = useAppStore((s) => s.activeTab);
   const selectedCustomerId = useAppStore((s) => s.selectedCustomerId);
   const setBrowserOnline = useAppStore((s) => s.setBrowserOnline);
@@ -57,6 +60,16 @@ export function App() {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [setBrowserOnline, runSync]);
+
+  if (enteringMain) {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          <LoadingScreen onComplete={finishEnterMain} />
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
 
   if (!unlocked) {
     return (

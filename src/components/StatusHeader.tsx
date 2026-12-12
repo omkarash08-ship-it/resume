@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookOpen, CloudOff, RefreshCw, Settings, Wifi, WifiOff } from 'lucide-react';
+import { CloudOff, RefreshCw, Settings, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { db } from '@/db/database';
 import { DEFAULT_SETTINGS_ID } from '@/db/repository';
@@ -35,8 +35,12 @@ export function StatusHeader() {
         onClick={() => setActiveTab('home')}
         className="flex min-w-0 items-center gap-2 text-left"
       >
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-light-primary text-light-on-primary">
-          <BookOpen className="h-[18px] w-[18px]" aria-hidden="true" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px]">
+          <img
+            src="/icons/khatastock-logo.png"
+            alt={shopTitle}
+            className="h-9 w-9 object-cover"
+          />
         </div>
         <div className="min-w-0">
           <p className="truncate font-headline text-base font-bold leading-snug text-light-on-surface">

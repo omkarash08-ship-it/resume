@@ -307,7 +307,8 @@
     "fingerprintNotSetHint": "अभी सक्षम नहीं है — ऊपर चुनें और एक बार PIN से खोलें, या सेटिंग्स में चालू करें।",
     "fingerprintInsecureHint": "फिंगरप्रिंट अनलॉक के लिए HTTPS या localhost आवश्यक है।",
     "fingerprintFailed": "फिंगरप्रिंट सत्यापन रद्द या विफल हुआ। कृपया 6-अंकीय PIN दर्ज करें।",
-    "orDivider": "या"
+    "orDivider": "या",
+    "loadingLedger": "आपका दुकान बही-खाता खुल रहा है..."
   },
   "loginScreen": {
     "headline": "अपने दुकान बही-खाते में साइन इन करें",

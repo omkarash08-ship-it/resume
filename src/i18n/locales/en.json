@@ -307,7 +307,8 @@
     "fingerprintNotSetHint": "Not enabled yet — check above and unlock with PIN once, or enable in Settings.",
     "fingerprintInsecureHint": "Fingerprint unlock requires HTTPS or localhost.",
     "fingerprintFailed": "Fingerprint verification cancelled or failed. Enter your 6-digit PIN instead.",
-    "orDivider": "or"
+    "orDivider": "or",
+    "loadingLedger": "Opening your shop ledger..."
   },
   "loginScreen": {
     "headline": "Sign in to your shop ledger",
