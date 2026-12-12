@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Download, Fingerprint, KeyRound, Lock, LogIn, RefreshCw } from 'lucide-react';
+import { Check, Download, Fingerprint, KeyRound, Lock, LogOut, RefreshCw, UserCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { updateRemoteMerchantProfile } from '@/auth/authService';
 import { BackButton } from '@/components/BackButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,7 +32,9 @@ import { isSupabaseConfigured } from '@/sync/config';
 export function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const deviceId = useAppStore((s) => s.deviceId);
-  const setActiveTab = useAppStore((s) => s.setActiveTab);
+  const authSession = useAppStore((s) => s.authSession);
+  const updateAuthSession = useAppStore((s) => s.updateAuthSession);
+  const logout = useAppStore((s) => s.logout);
   const lockApp = useAppStore((s) => s.lockApp);
   const browserOnline = useAppStore((s) => s.browserOnline);
   const simulatedOffline = useAppStore((s) => s.simulatedOffline);
@@ -62,10 +65,14 @@ export function SettingsScreen() {
     0,
   );
 
+  const [fullName, setFullName] = useState(() => authSession?.fullName ?? '');
   const [shopName, setShopName] = useState('');
+  const [shopAddress, setShopAddress] = useState('');
   const [merchantPhone, setMerchantPhone] = useState('');
   const [upiId, setUpiId] = useState('');
   const [profileSavedMsg, setProfileSavedMsg] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [backupMsg, setBackupMsg] = useState(false);
   const [newPinInput, setNewPinInput] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -77,8 +84,15 @@ export function SettingsScreen() {
   const [biometricError, setBiometricError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authSession) {
+      setFullName(authSession.fullName);
+    }
+  }, [authSession]);
+
+  useEffect(() => {
     if (settings) {
       setShopName(settings.shop_name);
+      setShopAddress(settings.shop_address);
       setMerchantPhone(settings.merchant_phone);
       setUpiId(settings.upi_id);
     }
@@ -90,19 +104,82 @@ export function SettingsScreen() {
 
   async function handleSaveProfile(e: React.FormEvent) {
     e.preventDefault();
+    const nextShopName = shopName.trim();
+    const nextPhone = merchantPhone.trim();
+    const nextFullName = fullName.trim() || authSession?.fullName || '';
+
     await saveMerchantSettings(
       db,
       {
-        shopName: shopName.trim(),
-        merchantPhone: merchantPhone.trim(),
+        shopName: nextShopName,
+        shopAddress: shopAddress.trim(),
+        merchantPhone: nextPhone,
         upiId: upiId.trim(),
         defaultLocale: currentLocale,
       },
       deviceId,
     );
+
+    if (authSession) {
+      const locallyUpdated = {
+        ...authSession,
+        fullName: nextFullName,
+        shopName: nextShopName || authSession.shopName,
+        phone: nextPhone || authSession.phone,
+      };
+      updateAuthSession(locallyUpdated);
+
+      if (browserOnline && !simulatedOffline && isSupabaseConfigured()) {
+        try {
+          const remoteUpdated = await updateRemoteMerchantProfile(locallyUpdated, {
+            fullName: locallyUpdated.fullName,
+            shopName: locallyUpdated.shopName,
+            phone: locallyUpdated.phone,
+          });
+          updateAuthSession(remoteUpdated);
+        } catch {
+          // Offline or transient remote error; local cache and settings already saved.
+        }
+      }
+    }
+
     setProfileSavedMsg(true);
     setTimeout(() => setProfileSavedMsg(false), 2500);
     void runSync();
+  }
+
+  async function handleLogoutRequest() {
+    if (pendingOpsCount > 0) {
+      setConfirmingLogout(true);
+      return;
+    }
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
+  async function handleSyncAndLogout() {
+    setLoggingOut(true);
+    try {
+      await runSync();
+      await logout();
+    } finally {
+      setLoggingOut(false);
+      setConfirmingLogout(false);
+    }
+  }
+
+  async function handleForceLogout() {
+    setLoggingOut(true);
+    try {
+      await logout();
+    } finally {
+      setLoggingOut(false);
+      setConfirmingLogout(false);
+    }
   }
 
   async function handleLanguageSelect(locale: SupportedLocale) {
@@ -112,6 +189,7 @@ export function SettingsScreen() {
         db,
         {
           shopName: settings.shop_name,
+          shopAddress: settings.shop_address,
           merchantPhone: settings.merchant_phone,
           upiId: settings.upi_id,
           defaultLocale: locale,
@@ -183,6 +261,79 @@ export function SettingsScreen() {
         {t('settings.title')}
       </h2>
 
+      {authSession ? (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <UserCheck className="h-4 w-4 text-light-primary" aria-hidden="true" />
+              <span>{t('settings.merchantProfileTitle')}</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-xs">
+            <div className="space-y-2 rounded-[10px] border border-light-outline-variant bg-light-surface-container-low p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-light-on-surface-variant">{t('settings.fullNameLabel')}</span>
+                <span className="font-semibold text-light-on-surface">
+                  {authSession.fullName || '—'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-light-on-surface-variant">{t('settings.emailLabel')}</span>
+                <span className="font-medium text-light-on-surface">{authSession.email}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-light-on-surface-variant">{t('settings.merchantIdLabel')}</span>
+                <span className="font-mono text-[11px] text-light-on-surface">
+                  {authSession.merchantId.slice(0, 8)}…{authSession.merchantId.slice(-4)}
+                </span>
+              </div>
+            </div>
+
+            {confirmingLogout ? (
+              <div className="space-y-2.5 rounded-[10px] border border-light-warning/40 bg-light-warning-container p-3">
+                <p className="font-medium text-light-on-surface">
+                  {t('settings.logoutPendingWarning', { count: pendingOpsCount })}
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="flex-1"
+                    disabled={loggingOut || !effectiveOnline}
+                    onClick={() => void handleSyncAndLogout()}
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>{t('settings.syncAndLogoutBtn')}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="destructive"
+                    className="flex-1"
+                    disabled={loggingOut}
+                    onClick={() => void handleForceLogout()}
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                    <span>{t('settings.logoutAnywayBtn')}</span>
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full border-light-error/40 text-light-error hover:bg-light-error-container"
+                disabled={loggingOut}
+                onClick={() => void handleLogoutRequest()}
+              >
+                <LogOut className="h-4 w-4" />
+                <span>{t('settings.logoutBtn')}</span>
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      ) : null}
+
       <Card>
         <CardHeader>
           <CardTitle>{t('settings.language')}</CardTitle>
@@ -208,6 +359,18 @@ export function SettingsScreen() {
         </CardHeader>
         <CardContent>
           <form onSubmit={(e) => void handleSaveProfile(e)} className="space-y-3">
+            {authSession ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="merchant-full-name">{t('settings.fullNameLabel')}</Label>
+                <Input
+                  id="merchant-full-name"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  placeholder={t('settings.fullNamePlaceholder')}
+                />
+              </div>
+            ) : null}
+
             <div className="space-y-1.5">
               <Label htmlFor="shop-name">{t('settings.shopName')}</Label>
               <Input
@@ -215,6 +378,16 @@ export function SettingsScreen() {
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
                 placeholder={t('settings.shopNamePlaceholder')}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="shop-address">{t('settings.shopAddress')}</Label>
+              <Input
+                id="shop-address"
+                value={shopAddress}
+                onChange={(e) => setShopAddress(e.target.value)}
+                placeholder={t('settings.shopAddressPlaceholder')}
               />
             </div>
 
@@ -461,15 +634,6 @@ export function SettingsScreen() {
               {t('settings.backupDownloaded')}
             </p>
           )}
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => setActiveTab('login')}
-          >
-            <LogIn className="h-4 w-4" />
-            <span>{t('settings.accountScreen')}</span>
-          </Button>
         </CardContent>
       </Card>
     </div>

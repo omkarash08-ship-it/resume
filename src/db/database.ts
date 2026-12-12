@@ -108,4 +108,18 @@ export function createLedgerDatabase(dbName?: string): LedgerDatabase {
   return new LedgerDatabase(dbName);
 }
 
-export const db = createLedgerDatabase();
+export function getMerchantDbName(merchantId: string | null): string {
+  return merchantId ? `khatastock_merchant_${merchantId}` : 'khatastock_ledger_db';
+}
+
+export let db = createLedgerDatabase();
+
+export function switchActiveDatabase(merchantId: string | null): LedgerDatabase {
+  const targetName = getMerchantDbName(merchantId);
+  if (db.name === targetName) {
+    return db;
+  }
+  db.close();
+  db = createLedgerDatabase(targetName);
+  return db;
+}

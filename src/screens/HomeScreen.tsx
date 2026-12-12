@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Bell,
   Plus,
+  QrCode,
   RotateCcw,
   UserPlus,
   Users,
@@ -26,6 +27,7 @@ export function HomeScreen() {
   const openCustomersWithFilter = useAppStore((s) => s.openCustomersWithFilter);
   const openProduct = useAppStore((s) => s.openProduct);
   const openAddTransaction = useAppStore((s) => s.openAddTransaction);
+  const openBilling = useAppStore((s) => s.openBilling);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
 
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
@@ -159,23 +161,32 @@ export function HomeScreen() {
       </section>
 
       {/* Primary Quick Actions */}
-      <section aria-label="Quick actions" className="grid grid-cols-2 gap-3">
+      <section aria-label="Quick actions" className="grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={() => openAddTransaction()}
-          className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-light-primary px-3 py-3 font-label text-sm font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container"
+          className="inline-flex items-center justify-center gap-1 rounded-[10px] bg-light-primary px-2.5 py-3 font-label text-xs font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>{t('home.quickCreditSale')}</span>
+          <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{t('home.quickCreditSale')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openBilling()}
+          className="inline-flex items-center justify-center gap-1 rounded-[10px] border border-light-primary bg-light-surface-variant px-2.5 py-3 font-label text-xs font-semibold text-light-primary transition-colors duration-120 hover:opacity-90"
+        >
+          <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{t('home.quickBilling')}</span>
         </button>
 
         <button
           type="button"
           onClick={() => openCustomersWithFilter('due')}
-          className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-light-outline-variant bg-light-surface-container-lowest px-3 py-3 font-label text-sm font-semibold text-light-primary transition-colors duration-120 hover:bg-light-surface-container-low"
+          className="inline-flex items-center justify-center gap-1 rounded-[10px] border border-light-outline-variant bg-light-surface-container-lowest px-2.5 py-3 font-label text-xs font-semibold text-light-primary transition-colors duration-120 hover:bg-light-surface-container-low"
         >
-          <Bell className="h-4 w-4" aria-hidden="true" />
-          <span>{t('home.remindersAction')}</span>
+          <Bell className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate">{t('home.remindersAction')}</span>
         </button>
       </section>
 

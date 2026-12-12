@@ -18,6 +18,7 @@ export function BottomNav() {
   if (
     activeTab === 'add_transaction' ||
     activeTab === 'barcode_scanner' ||
+    activeTab === 'billing' ||
     activeTab === 'sync' ||
     activeTab === 'login'
   ) {

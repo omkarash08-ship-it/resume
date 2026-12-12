@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { getSupabaseClient } from '@/auth/supabaseClient';
 import type { BaseRecord, SyncEntityTable, SyncOutboxItem } from '@/db/schemas';
 import type {
   RemoteChangeEnvelope,
@@ -21,18 +21,17 @@ const SYNC_TABLES: SyncEntityTable[] = [
 
 export class SupabaseAdapter implements SyncBackendAdapter {
   readonly mode = 'supabase' as const;
-  private readonly client: SupabaseClient;
 
-  constructor(supabaseUrl: string, supabaseAnonKey: string) {
-    this.client = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-      },
-    });
+  private getClient() {
+    const client = getSupabaseClient();
+    if (!client) {
+      throw new Error('Supabase is not configured');
+    }
+    return client;
   }
 
   async pushBatch(ops: SyncOutboxItem[]): Promise<SyncPushResult> {
+    const client = this.getClient();
     const serializedOps = ops.map((op) => ({
       id: op.id,
       entity_table: op.entity_table,
@@ -42,7 +41,7 @@ export class SupabaseAdapter implements SyncBackendAdapter {
       client_seq: op.client_seq,
     }));
 
-    const { data, error } = await this.client.rpc('reconcile_push_batch', {
+    const { data, error } = await client.rpc('reconcile_push_batch', {
       ops: serializedOps,
     });
 
@@ -57,13 +56,21 @@ export class SupabaseAdapter implements SyncBackendAdapter {
   }
 
   async pullSince(afterSeq: number): Promise<SyncPullResult> {
+    const client = this.getClient();
+    const { data: userData } = await client.auth.getUser();
+    const merchantId = userData.user?.id;
+    if (!merchantId) {
+      throw new Error('Authentication required for sync pull');
+    }
+
     const changes: RemoteChangeEnvelope[] = [];
     let latestSeq = afterSeq;
 
     for (const table of SYNC_TABLES) {
-      const { data, error } = await this.client
+      const { data, error } = await client
         .from(table)
         .select('*')
+        .eq('merchant_id', merchantId)
         .gt('server_seq', afterSeq)
         .order('server_seq', { ascending: true });
 

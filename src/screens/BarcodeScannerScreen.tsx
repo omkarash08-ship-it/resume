@@ -46,8 +46,11 @@ export function BarcodeScannerScreen() {
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const scannerPurpose = useAppStore((s) => s.scannerPurpose);
   const pickScannedProductForSale = useAppStore((s) => s.pickScannedProductForSale);
+  const pickScannedProductForBilling = useAppStore((s) => s.pickScannedProductForBilling);
 
-  const [mode, setMode] = useState<ScanMode>(scannerPurpose === 'sale' ? 'sale_out' : 'lookup');
+  const [mode, setMode] = useState<ScanMode>(
+    scannerPurpose === 'sale' || scannerPurpose === 'billing' ? 'sale_out' : 'lookup',
+  );
   const [manualCode, setManualCode] = useState('');
   const [scannedCode, setScannedCode] = useState<string | null>(null);
   const [scannedFormat, setScannedFormat] = useState<SupportedBarcodeFormat | null>(null);
@@ -209,13 +212,28 @@ export function BarcodeScannerScreen() {
         return;
       }
 
+      if (scannerPurpose === 'billing') {
+        stopCamera();
+        pickScannedProductForBilling(found.id);
+        return;
+      }
+
       if (mode === 'stock_in') {
         await applyStockAdjustment(found, 'purchase_in', qtyInput);
       } else if (mode === 'sale_out') {
         await applyStockAdjustment(found, 'sale_out', qtyInput);
       }
     },
-    [applyStockAdjustment, mode, pickScannedProductForSale, qtyInput, scannerPurpose, stopCamera, t],
+    [
+      applyStockAdjustment,
+      mode,
+      pickScannedProductForBilling,
+      pickScannedProductForSale,
+      qtyInput,
+      scannerPurpose,
+      stopCamera,
+      t,
+    ],
   );
 
   const startCamera = useCallback(async () => {
@@ -286,7 +304,7 @@ export function BarcodeScannerScreen() {
             if (!last || last.code !== decoded.code || now - last.at > 1800) {
               lastScanRef.current = { code: decoded.code, at: now };
               await handleResolvedBarcode(decoded.code, decoded.format);
-              if (mode === 'lookup' && scannerPurpose !== 'sale') {
+              if (mode === 'lookup' && scannerPurpose === 'inventory') {
                 stopCamera();
                 return;
               }
@@ -365,7 +383,7 @@ export function BarcodeScannerScreen() {
 
       <main className="flex flex-1 flex-col gap-4 px-4 pb-8 pt-4">
         {/* Scan Mode Selector */}
-        {scannerPurpose !== 'sale' && (
+        {scannerPurpose === 'inventory' && (
           <div
             role="tablist"
             aria-label="Barcode scan mode"
@@ -679,6 +697,20 @@ export function BarcodeScannerScreen() {
               </Button>
             )}
 
+            {scannerPurpose === 'billing' && (
+              <Button
+                type="button"
+                className="w-full"
+                onClick={() => {
+                  stopCamera();
+                  pickScannedProductForBilling(matchedProduct.id);
+                }}
+              >
+                <ShoppingCart className="h-4 w-4" />
+                <span>{t('barcode.useInBill')}</span>
+              </Button>
+            )}
+
             <Button
               type="button"
               variant="outline"
@@ -740,6 +772,9 @@ export function BarcodeScannerScreen() {
           if (scannerPurpose === 'sale') {
             stopCamera();
             pickScannedProductForSale(created.id);
+          } else if (scannerPurpose === 'billing') {
+            stopCamera();
+            pickScannedProductForBilling(created.id);
           }
         }}
       />

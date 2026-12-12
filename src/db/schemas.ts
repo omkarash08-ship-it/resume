@@ -5,6 +5,7 @@ export const isoDateSchema = z.string().datetime({ offset: true }).or(z.string()
 
 export const BaseRecordSchema = z.object({
   id: uuidSchema,
+  merchant_id: uuidSchema.optional(),
   created_at: isoDateSchema,
   updated_at: isoDateSchema,
   device_id: uuidSchema,
@@ -13,6 +14,18 @@ export const BaseRecordSchema = z.object({
 });
 
 export type BaseRecord = z.infer<typeof BaseRecordSchema>;
+
+export const MerchantProfileSchema = z.object({
+  id: uuidSchema,
+  full_name: z.string().trim().min(1).max(120),
+  shop_name: z.string().trim().min(1).max(120),
+  phone: z.string().trim().max(24).default(''),
+  email: z.string().trim().email(),
+  created_at: isoDateSchema,
+  updated_at: isoDateSchema,
+});
+
+export type MerchantProfile = z.infer<typeof MerchantProfileSchema>;
 
 export const CustomerSchema = BaseRecordSchema.extend({
   name: z.string().trim().min(1).max(120),

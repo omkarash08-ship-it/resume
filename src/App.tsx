@@ -7,24 +7,27 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { StatusHeader } from '@/components/StatusHeader';
 import { AddTransactionScreen } from '@/screens/AddTransactionScreen';
 import { BarcodeScannerScreen } from '@/screens/BarcodeScannerScreen';
+import { BillingScreen } from '@/screens/BillingScreen';
 import { CustomerDetailScreen } from '@/screens/CustomerDetailScreen';
 import { CustomersScreen } from '@/screens/CustomersScreen';
+import { ForgotPasswordScreen } from '@/screens/ForgotPasswordScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { IntroScreen } from '@/screens/IntroScreen';
 import { InventoryScreen } from '@/screens/InventoryScreen';
 import { LedgerActivityScreen } from '@/screens/LedgerActivityScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
+import { SignUpScreen } from '@/screens/SignUpScreen';
 import { SyncStatusScreen } from '@/screens/SyncStatusScreen';
+import { WelcomeScreen } from '@/screens/WelcomeScreen';
 import { useAppStore } from '@/store/appStore';
 
 export function App() {
   const { t, i18n } = useTranslation();
-  const unlocked = useAppStore((s) => s.unlocked);
-  const enteringMain = useAppStore((s) => s.enteringMain);
-  const finishEnterMain = useAppStore((s) => s.finishEnterMain);
-  const activeTab = useAppStore((s) => s.activeTab);
-  const selectedCustomerId = useAppStore((s) => s.selectedCustomerId);
+  const authStatus = useAppStore((s) => s.authStatus);
+  const authView = useAppStore((s) => s.authView);
+  const authSession = useAppStore((s) => s.authSession);
+  const restoreAuth = useAppStore((s) => s.restoreAuth);
   const setBrowserOnline = useAppStore((s) => s.setBrowserOnline);
   const runSync = useAppStore((s) => s.runSync);
 
@@ -34,15 +37,27 @@ export function App() {
   }, [t, i18n.language]);
 
   useEffect(() => {
+    if (authStatus === 'checking') {
+      void restoreAuth();
+    }
+  }, [authStatus, restoreAuth]);
+
+  useEffect(() => {
     const handleOnline = () => {
       setBrowserOnline(true);
-      void runSync();
+      if (useAppStore.getState().authStatus === 'authenticated') {
+        void runSync();
+      }
     };
     const handleOffline = () => {
       setBrowserOnline(false);
     };
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && navigator.onLine) {
+      if (
+        document.visibilityState === 'visible' &&
+        navigator.onLine &&
+        useAppStore.getState().authStatus === 'authenticated'
+      ) {
         void runSync();
       }
     };
@@ -51,7 +66,7 @@ export function App() {
     window.addEventListener('offline', handleOffline);
     document.addEventListener('visibilitychange', handleVisibility);
 
-    if (navigator.onLine) {
+    if (navigator.onLine && authStatus === 'authenticated') {
       void runSync();
     }
 
@@ -60,7 +75,45 @@ export function App() {
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [setBrowserOnline, runSync]);
+  }, [authStatus, setBrowserOnline, runSync]);
+
+  if (authStatus === 'checking') {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          <LoadingScreen onComplete={() => {}} />
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
+
+  if (authStatus === 'unauthenticated') {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          {authView === 'signup' ? (
+            <SignUpScreen />
+          ) : authView === 'login' ? (
+            <LoginScreen />
+          ) : authView === 'forgot' ? (
+            <ForgotPasswordScreen />
+          ) : (
+            <WelcomeScreen />
+          )}
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
+
+  return <AuthenticatedWorkspace key={authSession?.merchantId ?? 'merchant'} />;
+}
+
+function AuthenticatedWorkspace() {
+  const unlocked = useAppStore((s) => s.unlocked);
+  const enteringMain = useAppStore((s) => s.enteringMain);
+  const finishEnterMain = useAppStore((s) => s.finishEnterMain);
+  const activeTab = useAppStore((s) => s.activeTab);
+  const selectedCustomerId = useAppStore((s) => s.selectedCustomerId);
 
   if (enteringMain) {
     return (
@@ -100,6 +153,18 @@ export function App() {
         <MotionConfig reducedMotion="user">
           <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
             <BarcodeScannerScreen />
+          </div>
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
+
+  if (activeTab === 'billing') {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
+            <BillingScreen />
           </div>
         </MotionConfig>
       </LazyMotion>

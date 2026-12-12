@@ -1,8 +1,18 @@
 import { create } from 'zustand';
+import {
+  restoreMerchantSession,
+  saveCachedMerchantSession,
+  signOutMerchant,
+  type MerchantSession,
+} from '@/auth/authService';
 import { db } from '@/db/database';
+import type { GstRate } from '@/lib/gst';
 import { getOrCreateDeviceId } from '@/lib/uuid';
 import { reconcileNow } from '@/sync/reconciler';
 import type { ReconcileSummary } from '@/sync/types';
+
+export type AuthStatus = 'checking' | 'authenticated' | 'unauthenticated';
+export type AuthView = 'welcome' | 'login' | 'signup' | 'forgot';
 
 export type AppTab =
   | 'home'
@@ -13,6 +23,7 @@ export type AppTab =
   | 'sync'
   | 'add_transaction'
   | 'barcode_scanner'
+  | 'billing'
   | 'login';
 
 export type CustomerFilter = 'all' | 'due' | 'settled';
@@ -22,6 +33,15 @@ export interface DraftSaleLine {
   productId: string;
   qtyInput: string;
   unitPriceInput: string;
+}
+
+export interface DraftBillingLine {
+  key: string;
+  productId: string;
+  qtyInput: string;
+  unitPriceInput: string;
+  gstRate: GstRate;
+  priceIncludesGst: boolean;
 }
 
 const MAX_HISTORY = 20;
@@ -38,6 +58,9 @@ function pushHistory(history: AppTab[], tab: AppTab): AppTab[] {
 
 interface AppState {
   deviceId: string;
+  authStatus: AuthStatus;
+  authView: AuthView;
+  authSession: MerchantSession | null;
   unlocked: boolean;
   enteringMain: boolean;
   activeTab: AppTab;
@@ -49,14 +72,24 @@ interface AppState {
   addTxDirection: 'credit_sale' | 'payment';
   addTxCustomerId: string | null;
   addTxLines: DraftSaleLine[];
-  scannerPurpose: 'inventory' | 'sale';
+  billingLines: DraftBillingLine[];
+  billingCustomerId: string;
+  billingCustomerName: string;
+  activeInvoiceId: string | null;
+  scannerPurpose: 'inventory' | 'sale' | 'billing';
   scannedSaleProductId: string | null;
+  scannedBillingProductId: string | null;
   browserOnline: boolean;
   simulatedOffline: boolean;
   syncStatus: 'idle' | 'syncing' | 'error';
   lastSyncSummary: ReconcileSummary | null;
   lastSyncError: string | null;
 
+  setAuthView: (view: AuthView) => void;
+  restoreAuth: () => Promise<MerchantSession | null>;
+  completeAuthSignIn: (session: MerchantSession) => void;
+  updateAuthSession: (session: MerchantSession) => void;
+  logout: () => Promise<void>;
   unlockApp: () => void;
   beginEnterMain: () => void;
   finishEnterMain: () => void;
@@ -75,9 +108,18 @@ interface AppState {
     customerId?: string | null;
     lines?: DraftSaleLine[];
   }) => void;
-  openBarcodeScanner: (purpose?: 'inventory' | 'sale') => void;
+  openBarcodeScanner: (purpose?: 'inventory' | 'sale' | 'billing') => void;
+  openBilling: (invoiceId?: string | null) => void;
+  setBillingDraft: (patch: {
+    lines?: DraftBillingLine[];
+    customerId?: string;
+    customerName?: string;
+    activeInvoiceId?: string | null;
+  }) => void;
   pickScannedProductForSale: (productId: string) => void;
   consumeScannedSaleProduct: () => string | null;
+  pickScannedProductForBilling: (productId: string) => void;
+  consumeScannedBillingProduct: () => string | null;
   setCustomerFilter: (filter: CustomerFilter) => void;
   setBrowserOnline: (online: boolean) => void;
   setSimulatedOffline: (offline: boolean) => void;
@@ -86,6 +128,9 @@ interface AppState {
 
 export const useAppStore = create<AppState>((set, get) => ({
   deviceId: getOrCreateDeviceId(),
+  authStatus: 'checking',
+  authView: 'welcome',
+  authSession: null,
   unlocked: false,
   enteringMain: false,
   activeTab: 'home',
@@ -97,13 +142,89 @@ export const useAppStore = create<AppState>((set, get) => ({
   addTxDirection: 'credit_sale',
   addTxCustomerId: null,
   addTxLines: [],
+  billingLines: [],
+  billingCustomerId: '',
+  billingCustomerName: '',
+  activeInvoiceId: null,
   scannerPurpose: 'inventory',
   scannedSaleProductId: null,
+  scannedBillingProductId: null,
   browserOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   simulatedOffline: false,
   syncStatus: 'idle',
   lastSyncSummary: null,
   lastSyncError: null,
+
+  setAuthView: (authView) => set({ authView }),
+
+  restoreAuth: async () => {
+    set({ authStatus: 'checking' });
+    try {
+      const session = await restoreMerchantSession(get().deviceId);
+      if (session) {
+        get().completeAuthSignIn(session);
+        return session;
+      }
+      set({ authStatus: 'unauthenticated', authSession: null });
+      return null;
+    } catch {
+      set({ authStatus: 'unauthenticated', authSession: null });
+      return null;
+    }
+  },
+
+  completeAuthSignIn: (session) =>
+    set({
+      authStatus: 'authenticated',
+      authSession: session,
+      authView: 'welcome',
+      unlocked: false,
+      enteringMain: false,
+      activeTab: 'home',
+      tabHistory: [],
+      customerReturnTab: null,
+      selectedCustomerId: null,
+      selectedProductId: null,
+      addTxCustomerId: null,
+      addTxLines: [],
+      billingLines: [],
+      billingCustomerId: '',
+      billingCustomerName: '',
+      activeInvoiceId: null,
+      syncStatus: 'idle',
+      lastSyncSummary: null,
+      lastSyncError: null,
+    }),
+
+  updateAuthSession: (session) => {
+    saveCachedMerchantSession(session);
+    set({ authSession: session });
+  },
+
+  logout: async () => {
+    await signOutMerchant();
+    set({
+      authStatus: 'unauthenticated',
+      authView: 'welcome',
+      authSession: null,
+      unlocked: false,
+      enteringMain: false,
+      activeTab: 'home',
+      tabHistory: [],
+      customerReturnTab: null,
+      selectedCustomerId: null,
+      selectedProductId: null,
+      addTxCustomerId: null,
+      addTxLines: [],
+      billingLines: [],
+      billingCustomerId: '',
+      billingCustomerName: '',
+      activeInvoiceId: null,
+      syncStatus: 'idle',
+      lastSyncSummary: null,
+      lastSyncError: null,
+    });
+  },
 
   unlockApp: () =>
     set({
@@ -274,6 +395,26 @@ export const useAppStore = create<AppState>((set, get) => ({
     });
   },
 
+  openBilling: (invoiceId = null) => {
+    const { activeTab, tabHistory } = get();
+    set({
+      activeTab: 'billing',
+      activeInvoiceId: invoiceId,
+      tabHistory: activeTab !== 'billing' ? pushHistory(tabHistory, activeTab) : tabHistory,
+    });
+  },
+
+  setBillingDraft: (patch) =>
+    set((state) => ({
+      billingLines: patch.lines ?? state.billingLines,
+      billingCustomerId:
+        patch.customerId !== undefined ? patch.customerId : state.billingCustomerId,
+      billingCustomerName:
+        patch.customerName !== undefined ? patch.customerName : state.billingCustomerName,
+      activeInvoiceId:
+        patch.activeInvoiceId !== undefined ? patch.activeInvoiceId : state.activeInvoiceId,
+    })),
+
   pickScannedProductForSale: (productId) => {
     set({
       scannedSaleProductId: productId,
@@ -290,6 +431,23 @@ export const useAppStore = create<AppState>((set, get) => ({
     return id;
   },
 
+  pickScannedProductForBilling: (productId) => {
+    set({
+      scannedBillingProductId: productId,
+      activeTab: 'billing',
+      activeInvoiceId: null,
+      scannerPurpose: 'inventory',
+    });
+  },
+
+  consumeScannedBillingProduct: () => {
+    const id = get().scannedBillingProductId;
+    if (id !== null) {
+      set({ scannedBillingProductId: null });
+    }
+    return id;
+  },
+
   setCustomerFilter: (customerFilter) => set({ customerFilter }),
 
   setBrowserOnline: (online) => set({ browserOnline: online }),
@@ -297,14 +455,14 @@ export const useAppStore = create<AppState>((set, get) => ({
   setSimulatedOffline: (offline) => set({ simulatedOffline: offline }),
 
   runSync: async () => {
-    const { browserOnline, simulatedOffline, deviceId, syncStatus } = get();
+    const { browserOnline, simulatedOffline, deviceId, syncStatus, authSession } = get();
     if (!browserOnline || simulatedOffline || syncStatus === 'syncing') {
       return null;
     }
 
     set({ syncStatus: 'syncing', lastSyncError: null });
     try {
-      const summary = await reconcileNow(db, undefined, deviceId);
+      const summary = await reconcileNow(db, undefined, deviceId, authSession?.merchantId);
       set({ syncStatus: 'idle', lastSyncSummary: summary, lastSyncError: null });
       return summary;
     } catch (err) {

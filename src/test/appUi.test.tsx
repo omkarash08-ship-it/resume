@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { db } from '@/db/database';
@@ -21,6 +21,14 @@ describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock,
     changeAppLanguage('en');
     clearStoredPin();
     clearBiometricCredential();
+    useAppStore.getState().completeAuthSignIn({
+      merchantId: '00000000-0000-4000-8000-000000000001',
+      email: 'merchant@khatastock.local',
+      fullName: 'Vikram Patel',
+      shopName: 'Kaveri Traders',
+      phone: '9876543210',
+      rememberMe: true,
+    });
     useAppStore.getState().lockApp();
     await Promise.all([
       db.customers.clear(),
@@ -30,6 +38,8 @@ describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock,
       db.stock_movements.clear(),
       db.payment_reminders.clear(),
       db.merchant_settings.clear(),
+      db.invoices.clear(),
+      db.invoice_items.clear(),
       db.sync_outbox.clear(),
       db.sync_state.clear(),
     ]);
@@ -295,6 +305,121 @@ describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock,
       expect(screen.getByText('Bourbon Biscuits')).toBeInTheDocument();
       expect(screen.getByText('50 pcs')).toBeInTheDocument();
       expect(screen.getByText('₹20.00')).toBeInTheDocument();
+    });
+
+    // Navigate back to Home -> open QR Billing -> scan Bourbon Biscuits -> generate QR & confirm payment
+    fireEvent.click(screen.getByLabelText('Back'));
+    await waitFor(() => {
+      expect(screen.getByText('All Items (2)')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Home'));
+    await waitFor(() => {
+      expect(screen.getByText('QR Bill')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('QR Bill'));
+    await waitFor(() => {
+      expect(screen.getByText('QR Billing & Invoice')).toBeInTheDocument();
+      expect(screen.getByText('Add Item')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Add Item'));
+    await waitFor(() => {
+      expect(screen.getByText('Generate QR Code & Bill')).not.toBeDisabled();
+    });
+    fireEvent.click(screen.getByText('Generate QR Code & Bill'));
+
+    await waitFor(() => {
+      expect(screen.getByText('Payment QR Code')).toBeInTheDocument();
+      expect(screen.getByText('Pending Confirmation')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText('Confirm UPI Paid'));
+    await waitFor(() => {
+      expect(screen.getByText('Paid (UPI)')).toBeInTheDocument();
+      expect(
+        screen.getByText('Inventory automatically reduced for this confirmed sale.'),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it('navigates Welcome -> Sign Up -> Login -> Forgot Password when unauthenticated and logs out from Settings', async () => {
+    await useAppStore.getState().logout();
+    clearStoredPin();
+
+    render(<App />);
+
+    // 1. Welcome screen
+    await waitFor(() => {
+      expect(screen.getByText('One Shop Ledger Across All Your Devices')).toBeInTheDocument();
+    });
+
+    // 2. Navigate to Sign Up and verify form + mismatch validation
+    fireEvent.click(screen.getByText('Create Account'));
+    await waitFor(() => {
+      expect(screen.getByText('Create Merchant Account')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Full Name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Shop Name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Mobile Number')).toBeInTheDocument();
+    expect(screen.getByLabelText('Email Address')).toBeInTheDocument();
+    expect(screen.getByLabelText('Password')).toBeInTheDocument();
+    expect(screen.getByLabelText('Confirm Password')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Full Name'), { target: { value: 'Vikram Patel' } });
+    fireEvent.change(screen.getByLabelText('Shop Name'), { target: { value: 'Mahalaxmi Store' } });
+    fireEvent.change(screen.getByLabelText('Email Address'), {
+      target: { value: 'vikram@shop.in' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret123' } });
+    fireEvent.change(screen.getByLabelText('Confirm Password'), {
+      target: { value: 'different' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Account' }));
+    await waitFor(() => {
+      expect(screen.getByText('Passwords do not match.')).toBeInTheDocument();
+    });
+
+    // 3. Back -> Sign In -> Forgot Password
+    fireEvent.click(screen.getByLabelText('Back'));
+    await waitFor(() => {
+      expect(screen.getByText('One Shop Ledger Across All Your Devices')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Sign In'));
+    await waitFor(() => {
+      expect(screen.getByText('Merchant Sign In')).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Email or Mobile Number')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Forgot Password?'));
+    await waitFor(() => {
+      expect(screen.getByText('Reset Password')).toBeInTheDocument();
+    });
+
+    // 4. Sign in programmatically, open Settings, verify Merchant Profile & Log Out
+    act(() => {
+      useAppStore.getState().completeAuthSignIn({
+        merchantId: '00000000-0000-4000-8000-000000000042',
+        email: 'vikram@shop.in',
+        fullName: 'Vikram Patel',
+        shopName: 'Mahalaxmi Store',
+        phone: '9876543210',
+        rememberMe: true,
+      });
+      useAppStore.getState().unlockApp();
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText('Settings')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Settings'));
+    await waitFor(() => {
+      expect(screen.getByText('Merchant Profile & Account')).toBeInTheDocument();
+      expect(screen.getByText('vikram@shop.in')).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Log Out' }));
+    await waitFor(() => {
+      expect(screen.getByText('One Shop Ledger Across All Your Devices')).toBeInTheDocument();
     });
   });
 });

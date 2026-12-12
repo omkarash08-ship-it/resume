@@ -15,6 +15,7 @@ import { db } from '@/db/database';
 import { createProduct, updateProductMetadata } from '@/db/repository';
 import type { Product, ProductUnit } from '@/db/schemas';
 import { isValidBarcode, normalizeBarcode } from '@/lib/barcode';
+import { GST_RATES, type GstRate } from '@/lib/gst';
 import { paiseToInputString, parseRupeesToPaise } from '@/lib/money';
 import { milliToInputString, parseQuantityToMilli } from '@/lib/quantity';
 import { useAppStore } from '@/store/appStore';
@@ -46,6 +47,8 @@ export function ProductFormDialog({
   const [unit, setUnit] = useState<ProductUnit>('pcs');
   const [purchasePriceInput, setPurchasePriceInput] = useState('0');
   const [priceInput, setPriceInput] = useState('');
+  const [gstRate, setGstRate] = useState<GstRate>(0);
+  const [priceIncludesGst, setPriceIncludesGst] = useState(true);
   const [lowThresholdInput, setLowThresholdInput] = useState('5');
   const [openingStockInput, setOpeningStockInput] = useState('0');
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +66,8 @@ export function ProductFormDialog({
       setPriceInput(
         existingProduct ? paiseToInputString(existingProduct.unit_price_paise) : '',
       );
+      setGstRate(existingProduct?.gst_rate ?? 0);
+      setPriceIncludesGst(existingProduct?.price_includes_gst ?? true);
       setLowThresholdInput(
         existingProduct ? milliToInputString(existingProduct.low_stock_threshold_milli) : '5',
       );
@@ -123,6 +128,8 @@ export function ProductFormDialog({
             unit,
             purchasePricePaise: purchasePaise,
             unitPricePaise: pricePaise,
+            gstRate,
+            priceIncludesGst,
             lowStockThresholdMilli: thresholdMilli,
           },
           deviceId,
@@ -137,6 +144,8 @@ export function ProductFormDialog({
             unit,
             purchasePricePaise: purchasePaise,
             unitPricePaise: pricePaise,
+            gstRate,
+            priceIncludesGst,
             lowStockThresholdMilli: thresholdMilli,
             openingStockMilli: openingMilli,
           },
@@ -243,6 +252,25 @@ export function ProductFormDialog({
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
+              <Label htmlFor="prod-gst">{t('inventory.gstRate')}</Label>
+              <Select
+                value={String(gstRate)}
+                onValueChange={(v) => setGstRate(Number(v) as GstRate)}
+              >
+                <SelectTrigger id="prod-gst">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {GST_RATES.map((rate) => (
+                    <SelectItem key={rate} value={String(rate)}>
+                      {rate}%
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor="prod-threshold">{t('inventory.lowStockAlert')}</Label>
               <Input
                 id="prod-threshold"
@@ -251,19 +279,29 @@ export function ProductFormDialog({
                 onChange={(e) => setLowThresholdInput(e.target.value)}
               />
             </div>
-
-            {!existingProduct && (
-              <div className="space-y-1.5">
-                <Label htmlFor="prod-opening">{t('inventory.openingStock')}</Label>
-                <Input
-                  id="prod-opening"
-                  inputMode="decimal"
-                  value={openingStockInput}
-                  onChange={(e) => setOpeningStockInput(e.target.value)}
-                />
-              </div>
-            )}
           </div>
+
+          <label className="flex items-center gap-2 rounded-[10px] border border-light-outline-variant bg-light-surface-container-low px-3 py-2 text-xs font-medium text-light-on-surface">
+            <input
+              type="checkbox"
+              checked={priceIncludesGst}
+              onChange={(e) => setPriceIncludesGst(e.target.checked)}
+              className="h-4 w-4 rounded border-light-outline-variant text-light-primary focus:ring-light-primary"
+            />
+            <span>{t('inventory.priceIncludesGst')}</span>
+          </label>
+
+          {!existingProduct && (
+            <div className="space-y-1.5">
+              <Label htmlFor="prod-opening">{t('inventory.openingStock')}</Label>
+              <Input
+                id="prod-opening"
+                inputMode="decimal"
+                value={openingStockInput}
+                onChange={(e) => setOpeningStockInput(e.target.value)}
+              />
+            </div>
+          )}
 
           {error && <p className="text-xs font-medium text-light-error">{error}</p>}
 

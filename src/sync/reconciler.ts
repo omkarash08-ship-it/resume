@@ -5,7 +5,10 @@ import type { BaseRecord, LedgerEntry, SyncEntityTable, SyncOutboxItem } from '@
 import { nowISO } from '@/lib/utils';
 import { generateUUID, getOrCreateDeviceId } from '@/lib/uuid';
 import { isSupabaseConfigured } from './config';
-import { LocalReplicaAdapter } from './localReplicaAdapter';
+import {
+  DEFAULT_REPLICA_MERCHANT_ID,
+  LocalReplicaAdapter,
+} from './localReplicaAdapter';
 import {
   APPEND_ONLY_TABLES,
   compareLwwTuple,
@@ -13,21 +16,23 @@ import {
   type SyncBackendAdapter,
 } from './types';
 
-let defaultAdapter: SyncBackendAdapter | null = null;
+const defaultAdapters = new Map<string, SyncBackendAdapter>();
 let inFlightSync: Promise<ReconcileSummary> | null = null;
 
-export async function getDefaultSyncAdapter(): Promise<SyncBackendAdapter> {
-  if (defaultAdapter) return defaultAdapter;
+export async function getDefaultSyncAdapter(
+  merchantId = DEFAULT_REPLICA_MERCHANT_ID,
+): Promise<SyncBackendAdapter> {
+  const cached = defaultAdapters.get(merchantId);
+  if (cached) return cached;
+  let adapter: SyncBackendAdapter;
   if (isSupabaseConfigured()) {
     const { SupabaseAdapter } = await import('./supabaseAdapter');
-    defaultAdapter = new SupabaseAdapter(
-      import.meta.env.VITE_SUPABASE_URL as string,
-      import.meta.env.VITE_SUPABASE_ANON_KEY as string,
-    );
+    adapter = new SupabaseAdapter();
   } else {
-    defaultAdapter = new LocalReplicaAdapter();
+    adapter = new LocalReplicaAdapter(undefined, merchantId);
   }
-  return defaultAdapter;
+  defaultAdapters.set(merchantId, adapter);
+  return adapter;
 }
 
 function getDexieTable(
@@ -232,11 +237,12 @@ export async function reconcileNow(
   db: LedgerDatabase,
   adapter?: SyncBackendAdapter,
   deviceId = getOrCreateDeviceId(),
+  merchantId?: string,
 ): Promise<ReconcileSummary> {
   if (inFlightSync) {
     return inFlightSync;
   }
-  const resolvedAdapter = adapter ?? (await getDefaultSyncAdapter());
+  const resolvedAdapter = adapter ?? (await getDefaultSyncAdapter(merchantId));
   inFlightSync = runReconcile(db, resolvedAdapter, deviceId).finally(() => {
     inFlightSync = null;
   });
