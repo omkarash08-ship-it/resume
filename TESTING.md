@@ -1,0 +1,22 @@
+# ResumeCraft test plan
+
+Run these checks manually in the workshop against a test Supabase project and repeat P0 smoke checks on the hosted URL. Use two accounts, A and B, and fictional resumes titled **Frontend Internship** and **Campus Placement**. Inspect private requests through the normal signed-in SDK or Data API with each user's own token. Record test ID, URL or build, browser and viewport, result, and any issue.
+
+| ID | Priority | Area and steps | Pass condition |
+|---|---|---|---|
+| T01 | P0 | **Landing.** Open signed out, use See a sample, then Create a resume. Repeat the creation action while signed in. | Sample is public. Creation leads to registration when signed out and a new draft when signed in. |
+| T02 | P0 | **Registration.** Register a fresh email, exercise invalid credentials, and follow the email link if confirmation is enabled. | Errors are readable. Confirmation provides clear instructions and returns to the intended app. The account can log in. |
+| T03 | P0 | **Session and routes.** Refresh a private route, sign out, reopen the same URL, and simulate unrecoverable expiry. | Active session restores. Signed-out or expired sessions see login and no private state. |
+| T04 | P0 | **Database and CRUD.** Save two drafts under account A, refresh, reopen each, update one, and inspect the dashboard dates and order. | Distinct IDs and contents persist. The untouched resume is unchanged and the latest update sorts first. |
+| T05 | P0 | **Live preview.** Edit a skill and project, leave optional entries empty, try exporting with invalid contact details, then save the incomplete draft. | Preview updates before save and omits blank sections. Export focuses and explains invalid fields. Draft saving remains available. |
+| T06 | P0 | **Delete.** Cancel once, then confirm deletion. Open the deleted ID and check the second resume. | Cancel retains the record. Confirm removes only the named resume and makes its URL unavailable. |
+| T07 | P0 | **RLS and database constraints.** With B and then an anonymous client, list resumes, request A’s row by known ID, and attempt updates or deletion. With B attempt an insert naming A as owner. With A try transferring ownership and writing an unsupported template, blank title, or non-object JSONB. | B and the anonymous client receive none of A’s data and cannot modify it. Ownership transfer and invalid writes fail. A can still read and update permitted fields. |
+| T08 | P0 | **Save recovery.** Interrupt a save, retry, and verify the row count. Edit while a save is pending and try to leave with unsaved changes. | Typed content stays visible. Retrying creates at most one row. Newer changes remain marked unsaved and navigation offers keep/discard. |
+| T09 | P0 | **Failure feedback.** Interrupt list and delete requests, then recover. Try an unknown resume ID. | The dashboard offers retry. A failed delete keeps the card unless a refresh confirms removal. Unknown and inaccessible IDs use the same message. |
+| T10 | P0 | **PDF export.** Download a valid Classic PDF after an unsaved edit. Select text and inspect the file in a PDF viewer. Reload the resume afterward. | PDF is readable A4, includes the current preview content, and does not save the unsaved edit. Sample is one page and downloads within five seconds on the demo laptop. |
+| T11 | P0 | **Long PDF and failures.** Export long content, then induce a generation failure and retry. | Additional pages remain readable with no clipped or overlapping text. Error feedback offers retry and keeps the draft intact. |
+| T12 | P0 | **Responsive and keyboard.** Run create, save, preview, and export at 360 px and 1280 px. Tab through form controls and dialogs. Refresh a saved direct editor URL on Vercel. | Actions stay reachable, with no horizontal page scrolling. Focus is visible and follows a usable order. Direct URL loads the correct owner’s editor. |
+| T13 | P1 | **Templates.** Export Classic and Modern, save Modern, and reopen. | Content remains intact, and selected template persists and matches both preview and PDF. |
+| T14 | P1 | **Extended sections.** Add, edit, save, reopen, export, and remove work experience and certifications. | Entries persist and render correctly. Clearing a section removes its heading from preview and export. |
+
+**Hosted release gate:** All P0 cases pass, including direct-link refresh, two-account isolation, and three consecutive sample PDF downloads. Record issues and rerun the affected phase checks before closing a fix.
