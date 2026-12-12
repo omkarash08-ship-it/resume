@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CloudOff, RefreshCw, Wifi, WifiOff } from 'lucide-react';
+import { BookOpen, CloudOff, RefreshCw, Settings, Wifi, WifiOff } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { db } from '@/db/database';
 import { DEFAULT_SETTINGS_ID } from '@/db/repository';
@@ -8,10 +8,11 @@ import { useAppStore } from '@/store/appStore';
 
 export function StatusHeader() {
   const { t } = useTranslation();
+  const activeTab = useAppStore((s) => s.activeTab);
+  const setActiveTab = useAppStore((s) => s.setActiveTab);
   const browserOnline = useAppStore((s) => s.browserOnline);
   const simulatedOffline = useAppStore((s) => s.simulatedOffline);
   const syncStatus = useAppStore((s) => s.syncStatus);
-  const runSync = useAppStore((s) => s.runSync);
 
   const effectiveOnline = browserOnline && !simulatedOffline;
 
@@ -28,61 +29,72 @@ export function StatusHeader() {
   const shopTitle = settings?.shop_name?.trim() || t('app.name');
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 px-4 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h1 className="truncate text-base font-bold text-slate-900">{shopTitle}</h1>
-          <p className="truncate text-[11px] font-medium text-slate-500">{t('app.tagline')}</p>
+    <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-light-outline-variant bg-light-surface-container-lowest px-4 py-3">
+      <button
+        type="button"
+        onClick={() => setActiveTab('home')}
+        className="flex min-w-0 items-center gap-2 text-left"
+      >
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-light-primary text-light-on-primary">
+          <BookOpen className="h-[18px] w-[18px]" aria-hidden="true" />
         </div>
+        <div className="min-w-0">
+          <p className="truncate font-headline text-base font-bold leading-snug text-light-on-surface">
+            {shopTitle}
+          </p>
+          <p className="truncate font-body text-xs text-light-on-surface-variant">
+            {t('app.tagline')}
+          </p>
+        </div>
+      </button>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <span
-            className={cn(
-              'inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold',
-              effectiveOnline
-                ? 'bg-emerald-50 text-emerald-700'
-                : 'bg-amber-100 text-amber-800',
-            )}
-          >
-            {effectiveOnline ? (
-              <Wifi className="h-3.5 w-3.5" />
-            ) : simulatedOffline ? (
-              <CloudOff className="h-3.5 w-3.5" />
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab('sync')}
+          aria-label={t('syncScreen.title')}
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 font-label text-[11px] font-semibold transition-opacity duration-120 hover:opacity-90',
+            !effectiveOnline || pendingCount > 0 || syncStatus === 'error'
+              ? 'bg-warning-container text-on-warning-container'
+              : 'bg-success-container text-on-success-container',
+          )}
+        >
+          {syncStatus === 'syncing' ? (
+            <RefreshCw className="h-3 w-3 animate-spin" aria-hidden="true" />
+          ) : !effectiveOnline ? (
+            simulatedOffline ? (
+              <CloudOff className="h-3 w-3" aria-hidden="true" />
             ) : (
-              <WifiOff className="h-3.5 w-3.5" />
-            )}
-            <span>
-              {simulatedOffline
-                ? t('status.simulatedOffline')
-                : effectiveOnline
-                  ? t('status.online')
-                  : t('status.offline')}
-            </span>
-          </span>
-
-          <button
-            type="button"
-            onClick={() => void runSync()}
-            disabled={!effectiveOnline || syncStatus === 'syncing'}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60',
-              pendingCount > 0
-                ? 'border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100'
-                : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100',
-            )}
-          >
-            <RefreshCw
-              className={cn('h-3.5 w-3.5', syncStatus === 'syncing' && 'animate-spin')}
-            />
-            <span>
-              {syncStatus === 'syncing'
-                ? t('status.syncing')
+              <WifiOff className="h-3 w-3" aria-hidden="true" />
+            )
+          ) : (
+            <Wifi className="h-3 w-3" aria-hidden="true" />
+          )}
+          <span className="tabular-nums">
+            {syncStatus === 'syncing'
+              ? t('status.syncing')
+              : !effectiveOnline
+                ? t('status.offline')
                 : pendingCount > 0
                   ? t('status.pendingCount', { count: pendingCount })
                   : t('status.allSynced')}
-            </span>
-          </button>
-        </div>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('settings')}
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 font-label text-[11px] font-semibold transition-colors duration-120',
+            activeTab === 'settings'
+              ? 'border-light-primary bg-light-surface-variant text-light-primary'
+              : 'border-light-outline-variant bg-light-surface-container-low text-light-on-surface hover:bg-light-surface-container',
+          )}
+        >
+          <Settings className="h-3 w-3" aria-hidden="true" />
+          <span>{t('nav.settings')}</span>
+        </button>
       </div>
     </header>
   );

@@ -4,13 +4,27 @@ import { getOrCreateDeviceId } from '@/lib/uuid';
 import { reconcileNow } from '@/sync/reconciler';
 import type { ReconcileSummary } from '@/sync/types';
 
-export type AppTab = 'home' | 'ledger' | 'inventory' | 'settings';
+export type AppTab =
+  | 'home'
+  | 'customers'
+  | 'inventory'
+  | 'ledger'
+  | 'settings'
+  | 'sync'
+  | 'add_transaction'
+  | 'login';
+
+export type CustomerFilter = 'all' | 'due' | 'settled';
 
 interface AppState {
   deviceId: string;
   activeTab: AppTab;
+  previousTab: AppTab;
   selectedCustomerId: string | null;
   selectedProductId: string | null;
+  customerFilter: CustomerFilter;
+  addTxDirection: 'credit_sale' | 'payment';
+  addTxCustomerId: string | null;
   browserOnline: boolean;
   simulatedOffline: boolean;
   syncStatus: 'idle' | 'syncing' | 'error';
@@ -18,8 +32,15 @@ interface AppState {
   lastSyncError: string | null;
 
   setActiveTab: (tab: AppTab) => void;
+  goBack: () => void;
   openCustomer: (customerId: string | null) => void;
+  openCustomersWithFilter: (filter: CustomerFilter) => void;
   openProduct: (productId: string | null) => void;
+  openAddTransaction: (opts?: {
+    direction?: 'credit_sale' | 'payment';
+    customerId?: string | null;
+  }) => void;
+  setCustomerFilter: (filter: CustomerFilter) => void;
   setBrowserOnline: (online: boolean) => void;
   setSimulatedOffline: (offline: boolean) => void;
   runSync: () => Promise<ReconcileSummary | null>;
@@ -28,24 +49,67 @@ interface AppState {
 export const useAppStore = create<AppState>((set, get) => ({
   deviceId: getOrCreateDeviceId(),
   activeTab: 'home',
+  previousTab: 'home',
   selectedCustomerId: null,
   selectedProductId: null,
+  customerFilter: 'all',
+  addTxDirection: 'credit_sale',
+  addTxCustomerId: null,
   browserOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
   simulatedOffline: false,
   syncStatus: 'idle',
   lastSyncSummary: null,
   lastSyncError: null,
 
-  setActiveTab: (tab) =>
+  setActiveTab: (tab) => {
+    const cur = get().activeTab;
+    const isPrimary = cur === 'home' || cur === 'customers' || cur === 'inventory' || cur === 'ledger';
     set({
       activeTab: tab,
-      selectedCustomerId: tab === 'home' ? get().selectedCustomerId : null,
+      previousTab: isPrimary ? cur : get().previousTab,
+      selectedCustomerId: tab === 'customers' ? get().selectedCustomerId : null,
       selectedProductId: tab === 'inventory' ? get().selectedProductId : null,
+    });
+  },
+
+  goBack: () => {
+    const prev = get().previousTab;
+    set({
+      activeTab: prev === 'add_transaction' || prev === 'sync' || prev === 'login' ? 'home' : prev,
+    });
+  },
+
+  openCustomer: (customerId) => {
+    const cur = get().activeTab;
+    const isPrimary = cur === 'home' || cur === 'customers' || cur === 'inventory' || cur === 'ledger';
+    set({
+      selectedCustomerId: customerId,
+      activeTab: customerId ? 'customers' : isPrimary ? cur : 'customers',
+      previousTab: isPrimary ? cur : get().previousTab,
+    });
+  },
+
+  openCustomersWithFilter: (filter) =>
+    set({
+      activeTab: 'customers',
+      selectedCustomerId: null,
+      customerFilter: filter,
     }),
 
-  openCustomer: (customerId) => set({ selectedCustomerId: customerId, activeTab: 'home' }),
-
   openProduct: (productId) => set({ selectedProductId: productId, activeTab: 'inventory' }),
+
+  openAddTransaction: (opts) => {
+    const cur = get().activeTab;
+    const isPrimary = cur === 'home' || cur === 'customers' || cur === 'inventory' || cur === 'ledger';
+    set({
+      activeTab: 'add_transaction',
+      previousTab: isPrimary ? cur : get().previousTab,
+      addTxDirection: opts?.direction ?? 'credit_sale',
+      addTxCustomerId: opts?.customerId ?? null,
+    });
+  },
+
+  setCustomerFilter: (customerFilter) => set({ customerFilter }),
 
   setBrowserOnline: (online) => set({ browserOnline: online }),
 
