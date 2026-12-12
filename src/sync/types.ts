@@ -34,6 +34,7 @@ export const APPEND_ONLY_TABLES = new Set<SyncEntityTable>([
   'sale_items',
   'stock_movements',
   'payment_reminders',
+  'invoice_items',
 ]);
 
 export function compareLwwTuple(

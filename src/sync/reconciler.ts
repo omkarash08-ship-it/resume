@@ -83,6 +83,8 @@ async function runReconcile(
           db.stock_movements,
           db.payment_reminders,
           db.merchant_settings,
+          db.invoices,
+          db.invoice_items,
         ],
         async () => {
           for (const op of batch) {
@@ -139,6 +141,8 @@ async function runReconcile(
       db.stock_movements,
       db.payment_reminders,
       db.merchant_settings,
+      db.invoices,
+      db.invoice_items,
     ],
     async () => {
       for (const change of changes) {

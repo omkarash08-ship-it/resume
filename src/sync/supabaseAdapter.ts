@@ -15,6 +15,8 @@ const SYNC_TABLES: SyncEntityTable[] = [
   'sale_items',
   'stock_movements',
   'payment_reminders',
+  'invoices',
+  'invoice_items',
 ];
 
 export class SupabaseAdapter implements SyncBackendAdapter {

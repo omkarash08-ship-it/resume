@@ -1,6 +1,8 @@
 import type { LedgerDatabase } from './database';
 import {
   CustomerSchema,
+  InvoiceItemSchema,
+  InvoiceSchema,
   LedgerEntrySchema,
   MerchantSettingsSchema,
   PaymentReminderSchema,
@@ -10,6 +12,9 @@ import {
   SyncOutboxSchema,
   SyncStateSchema,
   type Customer,
+  type Invoice,
+  type InvoiceItem,
+  type InvoicePaymentStatus,
   type LedgerEntry,
   type MerchantSettings,
   type PaymentMethod,
@@ -24,7 +29,9 @@ import {
   type SyncOperationType,
 } from './schemas';
 import { normalizeBarcode } from '@/lib/barcode';
+import { calculateGstInvoiceTotals, calculateGstLine, type GstRate } from '@/lib/gst';
 import { multiplyPaiseByMilliQuantity } from '@/lib/money';
+import { buildPaymentQrPayload } from '@/lib/qr';
 import { nowISO } from '@/lib/utils';
 import { generateUUID, getOrCreateDeviceId } from '@/lib/uuid';
 
@@ -197,6 +204,8 @@ export interface CreateProductInput {
   unit: ProductUnit;
   purchasePricePaise?: number;
   unitPricePaise: number;
+  gstRate?: GstRate;
+  priceIncludesGst?: boolean;
   lowStockThresholdMilli: number;
   openingStockMilli?: number;
   openingNote?: string;
@@ -254,6 +263,8 @@ export async function createProduct(
     unit: input.unit,
     purchase_price_paise: input.purchasePricePaise ?? 0,
     unit_price_paise: input.unitPricePaise,
+    gst_rate: input.gstRate ?? 0,
+    price_includes_gst: input.priceIncludesGst ?? true,
     low_stock_threshold_milli: input.lowStockThresholdMilli,
     created_at: now,
     updated_at: now,
@@ -327,6 +338,8 @@ export async function updateProductMetadata(
       unit: patch.unit ?? existing.unit,
       purchase_price_paise: patch.purchasePricePaise ?? existing.purchase_price_paise,
       unit_price_paise: patch.unitPricePaise ?? existing.unit_price_paise,
+      gst_rate: patch.gstRate ?? existing.gst_rate,
+      price_includes_gst: patch.priceIncludesGst ?? existing.price_includes_gst,
       low_stock_threshold_milli:
         patch.lowStockThresholdMilli ?? existing.low_stock_threshold_milli,
       updated_at: now,
@@ -728,6 +741,7 @@ export async function logPaymentReminder(
 
 export interface SaveMerchantSettingsInput {
   shopName: string;
+  shopAddress?: string;
   merchantPhone: string;
   upiId: string;
   defaultLocale: SupportedLocale;
@@ -745,6 +759,7 @@ export async function saveMerchantSettings(
     const record = MerchantSettingsSchema.parse({
       id: DEFAULT_SETTINGS_ID,
       shop_name: input.shopName,
+      shop_address: input.shopAddress ?? existing?.shop_address ?? '',
       merchant_phone: input.merchantPhone,
       upi_id: input.upiId,
       default_locale: input.defaultLocale,
@@ -768,6 +783,295 @@ export async function saveMerchantSettings(
   });
 }
 
+export interface CreateInvoiceLineInput {
+  productId: string;
+  quantityMilli: number;
+  unitPricePaise?: number;
+  gstRate?: GstRate;
+  priceIncludesGst?: boolean;
+}
+
+export interface CreateInvoiceInput {
+  customerId?: string | null;
+  customerName?: string;
+  items: CreateInvoiceLineInput[];
+}
+
+export async function createInvoice(
+  db: LedgerDatabase,
+  input: CreateInvoiceInput,
+  deviceId = getOrCreateDeviceId(),
+): Promise<{ invoice: Invoice; items: InvoiceItem[] }> {
+  if (input.items.length === 0) {
+    throw new Error('INVOICE_ITEMS_REQUIRED');
+  }
+
+  const now = nowISO();
+  const invoiceId = generateUUID();
+  const datePart = now.slice(0, 10).replace(/-/g, '');
+  const shortSuffix = invoiceId.replace(/-/g, '').slice(0, 6).toUpperCase();
+  const invoiceNumber = `KS-${datePart}-${shortSuffix}`;
+  const txnRef = `TXN-${shortSuffix}`;
+
+  return db.transaction(
+    'rw',
+    [
+      db.invoices,
+      db.invoice_items,
+      db.products,
+      db.customers,
+      db.merchant_settings,
+      db.sync_outbox,
+      db.sync_state,
+    ],
+    async () => {
+      const settings = await db.merchant_settings.get(DEFAULT_SETTINGS_ID);
+      const shopName = settings?.shop_name?.trim() || 'KhataStock';
+      const shopAddress = settings?.shop_address?.trim() || '';
+      const upiId = settings?.upi_id?.trim() || '';
+
+      let customerName = input.customerName?.trim() || '';
+      let customerId: string | null = null;
+      if (input.customerId) {
+        const customer = await db.customers.get(input.customerId);
+        if (customer && customer.deleted_at === null) {
+          customerId = customer.id;
+          if (!customerName) customerName = customer.name;
+        }
+      }
+
+      const invoiceItems: InvoiceItem[] = [];
+      const lineBreakdowns = [];
+
+      for (const line of input.items) {
+        if (!Number.isSafeInteger(line.quantityMilli) || line.quantityMilli <= 0) {
+          throw new Error('INVALID_QUANTITY');
+        }
+        const product = await db.products.get(line.productId);
+        if (!product || product.deleted_at !== null) {
+          throw new Error('PRODUCT_NOT_FOUND');
+        }
+
+        const unitPricePaise = line.unitPricePaise ?? product.unit_price_paise;
+        const gstRate = line.gstRate ?? product.gst_rate;
+        const priceIncludesGst = line.priceIncludesGst ?? product.price_includes_gst;
+        const breakdown = calculateGstLine({
+          unitPricePaise,
+          quantityMilli: line.quantityMilli,
+          gstRate,
+          priceIncludesGst,
+        });
+        lineBreakdowns.push(breakdown);
+
+        invoiceItems.push(
+          InvoiceItemSchema.parse({
+            id: generateUUID(),
+            invoice_id: invoiceId,
+            product_id: product.id,
+            product_name: product.name,
+            barcode: product.barcode || product.sku,
+            unit: product.unit,
+            quantity_milli: line.quantityMilli,
+            unit_price_paise: unitPricePaise,
+            mrp_paise: breakdown.mrpPaise,
+            gst_rate: gstRate,
+            price_includes_gst: priceIncludesGst,
+            taxable_paise: breakdown.taxablePaise,
+            cgst_paise: breakdown.cgstPaise,
+            sgst_paise: breakdown.sgstPaise,
+            total_gst_paise: breakdown.totalGstPaise,
+            line_total_paise: breakdown.lineTotalPaise,
+            created_at: now,
+            updated_at: now,
+            device_id: deviceId,
+            synced: false,
+            deleted_at: null,
+          }),
+        );
+      }
+
+      const totals = calculateGstInvoiceTotals(lineBreakdowns);
+      if (totals.finalAmountPaise <= 0) {
+        throw new Error('INVALID_AMOUNT_PAISE');
+      }
+
+      const { payload: qrPayload } = buildPaymentQrPayload({
+        upiId,
+        shopName,
+        amountPaise: totals.finalAmountPaise,
+        invoiceNumber,
+        txnRef,
+      });
+
+      const invoice = InvoiceSchema.parse({
+        id: invoiceId,
+        invoice_number: invoiceNumber,
+        txn_ref: txnRef,
+        customer_id: customerId,
+        customer_name: customerName,
+        shop_name: shopName,
+        shop_address: shopAddress,
+        upi_id: upiId,
+        qr_payload: qrPayload,
+        total_mrp_paise: totals.totalMrpPaise,
+        taxable_amount_paise: totals.taxableAmountPaise,
+        cgst_paise: totals.cgstPaise,
+        sgst_paise: totals.sgstPaise,
+        total_gst_paise: totals.totalGstPaise,
+        final_amount_paise: totals.finalAmountPaise,
+        payment_status: 'pending',
+        stock_deducted: false,
+        confirmed_at: null,
+        created_at: now,
+        updated_at: now,
+        device_id: deviceId,
+        synced: false,
+        deleted_at: null,
+      });
+
+      await db.invoices.add(invoice);
+      await enqueueOutbox(db, 'invoices', invoice.id, 'insert', invoice, deviceId, now);
+
+      for (const item of invoiceItems) {
+        await db.invoice_items.add(item);
+        await enqueueOutbox(db, 'invoice_items', item.id, 'insert', item, deviceId, now);
+      }
+
+      return { invoice, items: invoiceItems };
+    },
+  );
+}
+
+export async function confirmInvoicePayment(
+  db: LedgerDatabase,
+  invoiceId: string,
+  paymentStatus: Exclude<InvoicePaymentStatus, 'pending'>,
+  deviceId = getOrCreateDeviceId(),
+): Promise<Invoice> {
+  const now = nowISO();
+
+  return db.transaction(
+    'rw',
+    [
+      db.invoices,
+      db.invoice_items,
+      db.stock_movements,
+      db.ledger_entries,
+      db.sale_items,
+      db.sync_outbox,
+      db.sync_state,
+    ],
+    async () => {
+      const existing = await db.invoices.get(invoiceId);
+      if (!existing || existing.deleted_at !== null) {
+        throw new Error('INVOICE_NOT_FOUND');
+      }
+
+      if (existing.stock_deducted) {
+        return existing;
+      }
+
+      if (paymentStatus === 'credit_ledger' && !existing.customer_id) {
+        throw new Error('CUSTOMER_REQUIRED');
+      }
+
+      const items = await db.invoice_items
+        .where('invoice_id')
+        .equals(invoiceId)
+        .filter((i) => i.deleted_at === null)
+        .toArray();
+
+      let referenceEntryId: string | null = null;
+      if (paymentStatus === 'credit_ledger' && existing.customer_id) {
+        const entry = LedgerEntrySchema.parse({
+          id: generateUUID(),
+          customer_id: existing.customer_id,
+          entry_type: 'credit_sale',
+          direction: 'debit',
+          amount_paise: existing.final_amount_paise,
+          payment_method: null,
+          reverses_entry_id: null,
+          note: `Invoice ${existing.invoice_number}`,
+          created_at: now,
+          updated_at: now,
+          device_id: deviceId,
+          synced: false,
+          deleted_at: null,
+        });
+        referenceEntryId = entry.id;
+        await db.ledger_entries.add(entry);
+        await enqueueOutbox(db, 'ledger_entries', entry.id, 'insert', entry, deviceId, now);
+
+        for (const item of items) {
+          const saleItem = SaleItemSchema.parse({
+            id: generateUUID(),
+            ledger_entry_id: entry.id,
+            product_id: item.product_id,
+            quantity_milli: item.quantity_milli,
+            unit_price_paise: item.unit_price_paise,
+            line_total_paise: item.line_total_paise,
+            created_at: now,
+            updated_at: now,
+            device_id: deviceId,
+            synced: false,
+            deleted_at: null,
+          });
+          await db.sale_items.add(saleItem);
+          await enqueueOutbox(db, 'sale_items', saleItem.id, 'insert', saleItem, deviceId, now);
+        }
+      }
+
+      for (const item of items) {
+        const movement = StockMovementSchema.parse({
+          id: generateUUID(),
+          product_id: item.product_id,
+          movement_type: 'sale_out',
+          quantity_delta_milli: -item.quantity_milli,
+          reference_entry_id: referenceEntryId,
+          note: `Invoice ${existing.invoice_number}`,
+          created_at: now,
+          updated_at: now,
+          device_id: deviceId,
+          synced: false,
+          deleted_at: null,
+        });
+        await db.stock_movements.add(movement);
+        await enqueueOutbox(
+          db,
+          'stock_movements',
+          movement.id,
+          'insert',
+          movement,
+          deviceId,
+          now,
+        );
+      }
+
+      const updatedInvoice = InvoiceSchema.parse({
+        ...existing,
+        payment_status: paymentStatus,
+        stock_deducted: true,
+        confirmed_at: now,
+        updated_at: now,
+        device_id: deviceId,
+        synced: false,
+      });
+      await db.invoices.put(updatedInvoice);
+      await enqueueOutbox(
+        db,
+        'invoices',
+        updatedInvoice.id,
+        'upsert',
+        updatedInvoice,
+        deviceId,
+        now,
+      );
+
+      return updatedInvoice;
+    },
+  );
+}
+
 export async function exportAllDataJson(db: LedgerDatabase): Promise<string> {
   const [
     customers,
@@ -777,6 +1081,8 @@ export async function exportAllDataJson(db: LedgerDatabase): Promise<string> {
     stock_movements,
     payment_reminders,
     merchant_settings,
+    invoices,
+    invoice_items,
   ] = await Promise.all([
     db.customers.toArray(),
     db.products.toArray(),
@@ -785,12 +1091,14 @@ export async function exportAllDataJson(db: LedgerDatabase): Promise<string> {
     db.stock_movements.toArray(),
     db.payment_reminders.toArray(),
     db.merchant_settings.toArray(),
+    db.invoices.toArray(),
+    db.invoice_items.toArray(),
   ]);
 
   return JSON.stringify(
     {
       exported_at: nowISO(),
-      version: 1,
+      version: 2,
       customers,
       products,
       ledger_entries,
@@ -798,6 +1106,8 @@ export async function exportAllDataJson(db: LedgerDatabase): Promise<string> {
       stock_movements,
       payment_reminders,
       merchant_settings,
+      invoices,
+      invoice_items,
     },
     null,
     2,

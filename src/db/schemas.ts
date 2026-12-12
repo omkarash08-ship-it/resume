@@ -25,6 +25,14 @@ export type Customer = z.infer<typeof CustomerSchema>;
 export const ProductUnitSchema = z.enum(['pcs', 'kg', 'g', 'l', 'ml', 'pack']);
 export type ProductUnit = z.infer<typeof ProductUnitSchema>;
 
+export const GstRateSchema = z
+  .number()
+  .int()
+  .refine((r): r is 0 | 5 | 12 | 18 | 28 => [0, 5, 12, 18, 28].includes(r), {
+    message: 'GST rate must be 0, 5, 12, 18, or 28',
+  });
+export type GstRateValue = z.infer<typeof GstRateSchema>;
+
 export const ProductSchema = BaseRecordSchema.extend({
   name: z.string().trim().min(1).max(120),
   sku: z.string().trim().max(64).default(''),
@@ -32,6 +40,8 @@ export const ProductSchema = BaseRecordSchema.extend({
   unit: ProductUnitSchema,
   purchase_price_paise: z.number().int().nonnegative().default(0),
   unit_price_paise: z.number().int().nonnegative(),
+  gst_rate: GstRateSchema.default(0),
+  price_includes_gst: z.boolean().default(true),
   low_stock_threshold_milli: z.number().int().nonnegative(),
 });
 
@@ -109,12 +119,64 @@ export type PaymentReminder = z.infer<typeof PaymentReminderSchema>;
 
 export const MerchantSettingsSchema = BaseRecordSchema.extend({
   shop_name: z.string().trim().max(120).default(''),
+  shop_address: z.string().trim().max(300).default(''),
   merchant_phone: z.string().trim().max(24).default(''),
   upi_id: z.string().trim().max(120).default(''),
   default_locale: SupportedLocaleSchema.default('en'),
 });
 
 export type MerchantSettings = z.infer<typeof MerchantSettingsSchema>;
+
+export const InvoicePaymentStatusSchema = z.enum([
+  'pending',
+  'paid_upi',
+  'paid_cash',
+  'paid_bank',
+  'credit_ledger',
+]);
+export type InvoicePaymentStatus = z.infer<typeof InvoicePaymentStatusSchema>;
+
+export const InvoiceSchema = BaseRecordSchema.extend({
+  invoice_number: z.string().trim().min(1).max(64),
+  txn_ref: z.string().trim().min(1).max(64),
+  customer_id: uuidSchema.nullable(),
+  customer_name: z.string().trim().max(120).default(''),
+  shop_name: z.string().trim().max(120).default(''),
+  shop_address: z.string().trim().max(300).default(''),
+  upi_id: z.string().trim().max(120).default(''),
+  qr_payload: z.string().min(1).max(1000),
+  total_mrp_paise: z.number().int().nonnegative(),
+  taxable_amount_paise: z.number().int().nonnegative(),
+  cgst_paise: z.number().int().nonnegative(),
+  sgst_paise: z.number().int().nonnegative(),
+  total_gst_paise: z.number().int().nonnegative(),
+  final_amount_paise: z.number().int().positive(),
+  payment_status: InvoicePaymentStatusSchema,
+  stock_deducted: z.boolean().default(false),
+  confirmed_at: isoDateSchema.nullable(),
+});
+
+export type Invoice = z.infer<typeof InvoiceSchema>;
+
+export const InvoiceItemSchema = BaseRecordSchema.extend({
+  invoice_id: uuidSchema,
+  product_id: uuidSchema,
+  product_name: z.string().trim().min(1).max(120),
+  barcode: z.string().trim().max(64).default(''),
+  unit: ProductUnitSchema,
+  quantity_milli: z.number().int().positive(),
+  unit_price_paise: z.number().int().nonnegative(),
+  mrp_paise: z.number().int().nonnegative(),
+  gst_rate: GstRateSchema,
+  price_includes_gst: z.boolean(),
+  taxable_paise: z.number().int().nonnegative(),
+  cgst_paise: z.number().int().nonnegative(),
+  sgst_paise: z.number().int().nonnegative(),
+  total_gst_paise: z.number().int().nonnegative(),
+  line_total_paise: z.number().int().nonnegative(),
+});
+
+export type InvoiceItem = z.infer<typeof InvoiceItemSchema>;
 
 export const SyncEntityTableSchema = z.enum([
   'customers',
@@ -124,6 +186,8 @@ export const SyncEntityTableSchema = z.enum([
   'stock_movements',
   'payment_reminders',
   'merchant_settings',
+  'invoices',
+  'invoice_items',
 ]);
 export type SyncEntityTable = z.infer<typeof SyncEntityTableSchema>;
 
