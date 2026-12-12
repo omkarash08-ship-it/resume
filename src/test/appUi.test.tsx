@@ -172,6 +172,34 @@ describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock,
         },
         { timeout: 2500 },
       );
+
+      // Navigate across tabs and verify Back returns through history
+      fireEvent.click(screen.getByText('Customers'));
+      await waitFor(() => {
+        expect(screen.getByText('All (0)')).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByText('Back'));
+      await waitFor(() => {
+        expect(screen.getByText('Net Receivable')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByText('Stock'));
+      await waitFor(() => {
+        expect(screen.getByText('All Items (0)')).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByText('Back'));
+      await waitFor(() => {
+        expect(screen.getByText('Net Receivable')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByText('History'));
+      await waitFor(() => {
+        expect(screen.getByText('Transaction History')).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByText('Back'));
+      await waitFor(() => {
+        expect(screen.getByText('Net Receivable')).toBeInTheDocument();
+      });
     } finally {
       Object.defineProperty(window, 'isSecureContext', {
         value: originalSecureContext,

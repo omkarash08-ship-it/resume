@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Search, UserPlus, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BackButton } from '@/components/BackButton';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
 import { calculateCustomerBalancesMap } from '@/db/calculations';
 import { db } from '@/db/database';
@@ -75,6 +76,10 @@ export function CustomersScreen() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="-mb-1">
+        <BackButton />
+      </div>
+
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-headline text-2xl font-bold text-light-on-surface">

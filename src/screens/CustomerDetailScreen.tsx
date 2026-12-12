@@ -3,13 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Archive,
   ArrowDown,
-  ArrowLeft,
   ArrowUp,
   Bell,
   Pencil,
   RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BackButton } from '@/components/BackButton';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
 import { ReminderDialog } from '@/components/dialogs/ReminderDialog';
 import { ReverseEntryDialog } from '@/components/dialogs/ReverseEntryDialog';
@@ -91,10 +91,7 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
   if (!customer || customer.deleted_at !== null) {
     return (
       <div className="space-y-3">
-        <Button type="button" variant="ghost" size="sm" onClick={() => openCustomer(null)}>
-          <ArrowLeft className="h-4 w-4" />
-          <span>{t('customer.back')}</span>
-        </Button>
+        <BackButton onClick={() => openCustomer(null)} />
       </div>
     );
   }
@@ -102,10 +99,7 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => openCustomer(null)}>
-          <ArrowLeft className="h-4 w-4" />
-          <span>{t('customer.back')}</span>
-        </Button>
+        <BackButton onClick={() => openCustomer(null)} />
 
         <div className="flex items-center gap-1">
           <Button

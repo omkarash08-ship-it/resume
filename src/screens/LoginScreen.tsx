@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, CheckCircle2, Globe, Lock, Mail, Phone } from 'lucide-react';
+import { ArrowLeft, BookOpen, CheckCircle2, Globe, Lock, Mail, Phone } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { SupportedLocale } from '@/db/schemas';
 import { changeAppLanguage } from '@/i18n';
@@ -11,6 +11,7 @@ type LoginMethod = 'otp' | 'pin' | 'email';
 export function LoginScreen() {
   const { t, i18n } = useTranslation();
   const setActiveTab = useAppStore((s) => s.setActiveTab);
+  const goBack = useAppStore((s) => s.goBack);
 
   const [method, setMethod] = useState<LoginMethod>('otp');
   const [phone, setPhone] = useState('+91 98201 44510');
@@ -30,6 +31,14 @@ export function LoginScreen() {
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-between gap-6 bg-light-surface px-4 py-6">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label={t('customer.back')}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-light-surface-container-low text-light-on-surface transition-colors duration-120 hover:bg-light-surface-container"
+          >
+            <ArrowLeft className="h-[18px] w-[18px]" aria-hidden="true" />
+          </button>
           <div className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-light-primary text-light-on-primary">
             <BookOpen className="h-5 w-5" aria-hidden="true" />
           </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Download, Fingerprint, KeyRound, Lock, LogIn, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BackButton } from '@/components/BackButton';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -176,6 +177,8 @@ export function SettingsScreen() {
 
   return (
     <div className="space-y-4">
+      <BackButton />
+
       <h2 className="font-headline text-2xl font-bold text-light-on-surface">
         {t('settings.title')}
       </h2>

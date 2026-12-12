@@ -10,6 +10,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BackButton } from '@/components/BackButton';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
 import { ReminderDialog } from '@/components/dialogs/ReminderDialog';
 import { calculateCustomerBalancesMap, calculateProductStockMap } from '@/db/calculations';
@@ -109,6 +110,10 @@ export function HomeScreen() {
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="-mb-3">
+        <BackButton />
+      </div>
+
       {/* Net Balance Hero Card */}
       <section
         aria-label="Ledger summary"

@@ -16,12 +16,25 @@ export type AppTab =
 
 export type CustomerFilter = 'all' | 'due' | 'settled';
 
+const MAX_HISTORY = 20;
+
+function pushHistory(history: AppTab[], tab: AppTab): AppTab[] {
+  if (tab === 'add_transaction' || tab === 'sync' || tab === 'login') {
+    return history;
+  }
+  if (history[history.length - 1] === tab) {
+    return history;
+  }
+  return [...history.slice(-(MAX_HISTORY - 1)), tab];
+}
+
 interface AppState {
   deviceId: string;
   unlocked: boolean;
   enteringMain: boolean;
   activeTab: AppTab;
-  previousTab: AppTab;
+  tabHistory: AppTab[];
+  customerReturnTab: AppTab | null;
   selectedCustomerId: string | null;
   selectedProductId: string | null;
   customerFilter: CustomerFilter;
@@ -57,7 +70,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   unlocked: false,
   enteringMain: false,
   activeTab: 'home',
-  previousTab: 'home',
+  tabHistory: [],
+  customerReturnTab: null,
   selectedCustomerId: null,
   selectedProductId: null,
   customerFilter: 'all',
@@ -69,58 +83,151 @@ export const useAppStore = create<AppState>((set, get) => ({
   lastSyncSummary: null,
   lastSyncError: null,
 
-  unlockApp: () => set({ unlocked: true, enteringMain: false, activeTab: 'home' }),
+  unlockApp: () =>
+    set({
+      unlocked: true,
+      enteringMain: false,
+      activeTab: 'home',
+      tabHistory: [],
+      customerReturnTab: null,
+    }),
 
   beginEnterMain: () => set({ enteringMain: true }),
 
-  finishEnterMain: () => set({ unlocked: true, enteringMain: false, activeTab: 'home' }),
+  finishEnterMain: () =>
+    set({
+      unlocked: true,
+      enteringMain: false,
+      activeTab: 'home',
+      tabHistory: [],
+      customerReturnTab: null,
+    }),
 
   lockApp: () =>
-    set({ unlocked: false, enteringMain: false, activeTab: 'home', selectedCustomerId: null }),
+    set({
+      unlocked: false,
+      enteringMain: false,
+      activeTab: 'home',
+      tabHistory: [],
+      customerReturnTab: null,
+      selectedCustomerId: null,
+      selectedProductId: null,
+    }),
 
   setActiveTab: (tab) => {
-    const cur = get().activeTab;
-    const isPrimary = cur === 'home' || cur === 'customers' || cur === 'inventory' || cur === 'ledger';
+    const { activeTab, tabHistory, selectedCustomerId, selectedProductId } = get();
+    if (tab === activeTab && !selectedCustomerId && !selectedProductId) return;
     set({
       activeTab: tab,
-      previousTab: isPrimary ? cur : get().previousTab,
-      selectedCustomerId: tab === 'customers' ? get().selectedCustomerId : null,
-      selectedProductId: tab === 'inventory' ? get().selectedProductId : null,
+      tabHistory: tab !== activeTab ? pushHistory(tabHistory, activeTab) : tabHistory,
+      customerReturnTab: null,
+      selectedCustomerId: tab === 'customers' ? selectedCustomerId : null,
+      selectedProductId: tab === 'inventory' ? selectedProductId : null,
     });
   },
 
   goBack: () => {
-    const prev = get().previousTab;
+    const {
+      activeTab,
+      tabHistory,
+      selectedCustomerId,
+      selectedProductId,
+      customerReturnTab,
+    } = get();
+
+    if (activeTab === 'customers' && selectedCustomerId) {
+      set({
+        selectedCustomerId: null,
+        activeTab: customerReturnTab && customerReturnTab !== 'customers' ? customerReturnTab : 'customers',
+        customerReturnTab: null,
+      });
+      return;
+    }
+
+    if (activeTab === 'inventory' && selectedProductId) {
+      set({ selectedProductId: null });
+      return;
+    }
+
+    if (tabHistory.length > 0) {
+      const prev = tabHistory[tabHistory.length - 1] ?? 'home';
+      set({
+        activeTab: prev,
+        tabHistory: tabHistory.slice(0, -1),
+        selectedCustomerId: null,
+        selectedProductId: null,
+        customerReturnTab: null,
+      });
+      return;
+    }
+
+    if (activeTab !== 'home') {
+      set({
+        activeTab: 'home',
+        selectedCustomerId: null,
+        selectedProductId: null,
+        customerReturnTab: null,
+      });
+      return;
+    }
+
     set({
-      activeTab: prev === 'add_transaction' || prev === 'sync' || prev === 'login' ? 'home' : prev,
+      unlocked: false,
+      enteringMain: false,
+      activeTab: 'home',
+      tabHistory: [],
+      customerReturnTab: null,
+      selectedCustomerId: null,
+      selectedProductId: null,
     });
   },
 
   openCustomer: (customerId) => {
-    const cur = get().activeTab;
-    const isPrimary = cur === 'home' || cur === 'customers' || cur === 'inventory' || cur === 'ledger';
+    const { activeTab, customerReturnTab } = get();
+    if (customerId === null) {
+      set({
+        selectedCustomerId: null,
+        activeTab:
+          customerReturnTab && customerReturnTab !== 'customers' ? customerReturnTab : 'customers',
+        customerReturnTab: null,
+      });
+      return;
+    }
     set({
       selectedCustomerId: customerId,
-      activeTab: customerId ? 'customers' : isPrimary ? cur : 'customers',
-      previousTab: isPrimary ? cur : get().previousTab,
+      activeTab: 'customers',
+      customerReturnTab: activeTab,
     });
   },
 
-  openCustomersWithFilter: (filter) =>
+  openCustomersWithFilter: (filter) => {
+    const { activeTab, tabHistory } = get();
     set({
       activeTab: 'customers',
+      tabHistory: activeTab !== 'customers' ? pushHistory(tabHistory, activeTab) : tabHistory,
       selectedCustomerId: null,
+      customerReturnTab: null,
       customerFilter: filter,
-    }),
+    });
+  },
 
-  openProduct: (productId) => set({ selectedProductId: productId, activeTab: 'inventory' }),
+  openProduct: (productId) => {
+    const { activeTab, tabHistory } = get();
+    set({
+      selectedProductId: productId,
+      activeTab: 'inventory',
+      tabHistory:
+        productId !== null && activeTab !== 'inventory'
+          ? pushHistory(tabHistory, activeTab)
+          : tabHistory,
+    });
+  },
 
   openAddTransaction: (opts) => {
-    const cur = get().activeTab;
-    const isPrimary = cur === 'home' || cur === 'customers' || cur === 'inventory' || cur === 'ledger';
+    const { activeTab, tabHistory } = get();
     set({
       activeTab: 'add_transaction',
-      previousTab: isPrimary ? cur : get().previousTab,
+      tabHistory: pushHistory(tabHistory, activeTab),
       addTxDirection: opts?.direction ?? 'credit_sale',
       addTxCustomerId: opts?.customerId ?? null,
     });

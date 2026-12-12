@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowLeft, ArrowUpDown, Package, Plus, Search } from 'lucide-react';
+import { ArrowUpDown, Package, Plus, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { BackButton } from '@/components/BackButton';
 import { ProductFormDialog } from '@/components/dialogs/ProductFormDialog';
 import { StockMovementDialog } from '@/components/dialogs/StockMovementDialog';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +22,7 @@ export function InventoryScreen() {
   const { t } = useTranslation();
   const selectedProductId = useAppStore((s) => s.selectedProductId);
   const openProduct = useAppStore((s) => s.openProduct);
+  const goBack = useAppStore((s) => s.goBack);
 
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<StockFilter>('all');
@@ -89,10 +91,7 @@ export function InventoryScreen() {
     const currentStock = stockMap.get(selectedProduct.id) ?? 0;
     return (
       <div className="space-y-4">
-        <Button type="button" variant="ghost" size="sm" onClick={() => openProduct(null)}>
-          <ArrowLeft className="h-4 w-4" />
-          <span>{t('customer.back')}</span>
-        </Button>
+        <BackButton onClick={goBack} />
 
         <Card>
           <CardContent className="space-y-3 p-4">
@@ -221,6 +220,10 @@ export function InventoryScreen() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="-mb-1">
+        <BackButton />
+      </div>
+
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="font-headline text-2xl font-bold text-light-on-surface">
