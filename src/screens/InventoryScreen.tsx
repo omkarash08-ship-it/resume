@@ -7,13 +7,15 @@ import { StockMovementDialog } from '@/components/dialogs/StockMovementDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { calculateProductStockMap } from '@/db/calculations';
 import { db } from '@/db/database';
 import type { Product } from '@/db/schemas';
-import { formatPaiseToINR } from '@/lib/money';
+import { formatPaiseToINR, multiplyPaiseByMilliQuantity } from '@/lib/money';
 import { formatMilliQuantity } from '@/lib/quantity';
+import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/appStore';
+
+type StockFilter = 'all' | 'low' | 'out';
 
 export function InventoryScreen() {
   const { t } = useTranslation();
@@ -21,6 +23,7 @@ export function InventoryScreen() {
   const openProduct = useAppStore((s) => s.openProduct);
 
   const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<StockFilter>('all');
   const [productDialogOpen, setProductDialogOpen] = useState(false);
   const [movementTarget, setMovementTarget] = useState<{
     product: Product;
@@ -44,13 +47,33 @@ export function InventoryScreen() {
 
   const stockMap = useMemo(() => calculateProductStockMap(movements), [movements]);
 
+  const { totalStockValuePaise, lowCount, outCount } = useMemo(() => {
+    let totalValue = 0;
+    let low = 0;
+    let out = 0;
+    for (const p of products) {
+      const stockMilli = stockMap.get(p.id) ?? 0;
+      if (stockMilli > 0) {
+        totalValue += multiplyPaiseByMilliQuantity(p.unit_price_paise, stockMilli);
+      }
+      if (stockMilli <= 0) out += 1;
+      else if (stockMilli <= p.low_stock_threshold_milli) low += 1;
+    }
+    return { totalStockValuePaise: totalValue, lowCount: low, outCount: out };
+  }, [products, stockMap]);
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
-      (p) => p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q),
-    );
-  }, [products, search]);
+    return products.filter((p) => {
+      const matchesQuery =
+        !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q);
+      if (!matchesQuery) return false;
+      const stockMilli = stockMap.get(p.id) ?? 0;
+      if (filter === 'out') return stockMilli <= 0;
+      if (filter === 'low') return stockMilli > 0 && stockMilli <= p.low_stock_threshold_milli;
+      return true;
+    });
+  }, [products, search, filter, stockMap]);
 
   const selectedProduct = useMemo(
     () => products.find((p) => p.id === selectedProductId) ?? null,
@@ -75,9 +98,13 @@ export function InventoryScreen() {
           <CardContent className="space-y-3 p-4">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">{selectedProduct.name}</h2>
+                <h2 className="font-headline text-lg font-bold text-light-on-surface">
+                  {selectedProduct.name}
+                </h2>
                 {selectedProduct.sku && (
-                  <p className="text-xs text-slate-500">{selectedProduct.sku}</p>
+                  <p className="font-mono text-xs text-light-on-surface-variant">
+                    {selectedProduct.sku}
+                  </p>
                 )}
               </div>
               <Badge
@@ -97,16 +124,20 @@ export function InventoryScreen() {
               </Badge>
             </div>
 
-            <div className="flex items-baseline justify-between rounded-2xl bg-slate-50 p-3">
+            <div className="flex items-baseline justify-between rounded-[12px] bg-light-surface-container-low p-3">
               <div>
-                <p className="text-xs text-slate-500">{t('inventory.currentStock')}</p>
-                <p className="text-2xl font-bold tabular-nums text-slate-900">
+                <p className="font-label text-xs text-light-on-surface-variant">
+                  {t('inventory.currentStock')}
+                </p>
+                <p className="font-headline text-2xl font-bold tabular-nums text-light-on-surface">
                   {formatMilliQuantity(currentStock)} {t(`units.${selectedProduct.unit}`)}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-xs text-slate-500">{t('inventory.sellingPrice')}</p>
-                <p className="text-base font-bold tabular-nums text-teal-700">
+                <p className="font-label text-xs text-light-on-surface-variant">
+                  {t('inventory.sellingPrice')}
+                </p>
+                <p className="font-headline text-base font-bold tabular-nums text-light-primary">
                   {formatPaiseToINR(selectedProduct.unit_price_paise, { alwaysShowPaise: true })}
                 </p>
               </div>
@@ -140,13 +171,13 @@ export function InventoryScreen() {
         </Card>
 
         <div className="space-y-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+          <h3 className="font-label text-xs font-bold uppercase tracking-wider text-light-on-surface-variant">
             {t('inventory.movementHistory')}
           </h3>
 
           {selectedProductMovements.length === 0 ? (
             <Card className="border-dashed">
-              <CardContent className="py-8 text-center text-xs text-slate-500">
+              <CardContent className="py-8 text-center text-xs text-light-on-surface-variant">
                 {t('inventory.noMovements')}
               </CardContent>
             </Card>
@@ -155,17 +186,17 @@ export function InventoryScreen() {
               <Card key={mov.id}>
                 <CardContent className="flex items-center justify-between gap-2 p-3.5">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900">
+                    <p className="font-title text-xs font-semibold text-light-on-surface">
                       {t(`movementTypes.${mov.movement_type}`)}
                     </p>
-                    <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-light-on-surface-variant">
                       {new Date(mov.created_at).toLocaleString()}
                       {mov.note ? ` · ${mov.note}` : ''}
                     </p>
                   </div>
                   <p
-                    className={`shrink-0 text-sm font-bold tabular-nums ${
-                      mov.quantity_delta_milli > 0 ? 'text-emerald-700' : 'text-rose-700'
+                    className={`shrink-0 font-headline text-sm font-bold tabular-nums ${
+                      mov.quantity_delta_milli > 0 ? 'text-success' : 'text-light-error'
                     }`}
                   >
                     {formatMilliQuantity(mov.quantity_delta_milli, true)}{' '}
@@ -189,98 +220,157 @@ export function InventoryScreen() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900">{t('inventory.title')}</h2>
-          <p className="text-xs text-slate-500">{t('inventory.subtitle')}</p>
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="font-headline text-2xl font-bold text-light-on-surface">
+            {t('inventory.title')}
+          </h1>
+          <p className="font-body text-xs text-light-on-surface-variant tabular-nums">
+            {t('inventory.subtitle', {
+              count: products.length,
+              value: formatPaiseToINR(totalStockValuePaise, { alwaysShowPaise: true }),
+            })}
+          </p>
         </div>
-        <Button type="button" size="sm" onClick={() => setProductDialogOpen(true)}>
-          <Plus className="h-4 w-4" />
+
+        <button
+          type="button"
+          onClick={() => setProductDialogOpen(true)}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-light-primary px-3 py-2 font-label text-xs font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
           <span>{t('inventory.addProduct')}</span>
-        </Button>
+        </button>
       </div>
 
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('inventory.searchProducts')}
-          className="pl-10"
-        />
-      </div>
+      {/* Search & Filter Chips */}
+      <div className="flex flex-col gap-3">
+        <label className="relative flex items-center">
+          <Search
+            className="pointer-events-none absolute left-3 h-4 w-4 text-light-on-surface-variant"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t('inventory.searchProducts')}
+            aria-label={t('inventory.searchProducts')}
+            className="w-full rounded-[10px] border border-light-outline-variant bg-light-surface-container-lowest py-2.5 pl-10 pr-3 font-body text-sm text-light-on-surface placeholder:text-light-on-surface-variant focus:border-light-primary focus:outline-none focus:ring-2 focus:ring-light-primary"
+          />
+        </label>
 
-      {products.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-            <div className="mb-3 rounded-full bg-teal-50 p-3 text-teal-700">
-              <Package className="h-6 w-6" />
-            </div>
-            <p className="text-sm font-semibold text-slate-900">{t('inventory.emptyTitle')}</p>
-            <p className="mt-1 max-w-xs text-xs text-slate-500">{t('inventory.emptySubtitle')}</p>
-            <Button
-              type="button"
-              className="mt-4"
-              size="sm"
-              onClick={() => setProductDialogOpen(true)}
-            >
-              <Plus className="h-4 w-4" />
-              <span>{t('inventory.addProduct')}</span>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-2">
-          {filteredProducts.map((product) => {
-            const stockMilli = stockMap.get(product.id) ?? 0;
-            const isOut = stockMilli <= 0;
-            const isLow = stockMilli <= product.low_stock_threshold_milli;
-
+        <div className="flex items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter inventory">
+          {(
+            [
+              { id: 'all', label: t('inventory.filterAll', { count: products.length }) },
+              { id: 'low', label: t('inventory.filterLow', { count: lowCount }) },
+              { id: 'out', label: t('inventory.filterOut', { count: outCount }) },
+            ] as const
+          ).map((chip) => {
+            const active = filter === chip.id;
             return (
-              <Card key={product.id}>
-                <CardContent className="flex items-center justify-between gap-3 p-3.5">
-                  <button
-                    type="button"
-                    onClick={() => openProduct(product.id)}
-                    className="min-w-0 flex-1 text-left"
-                  >
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-bold text-slate-900">{product.name}</p>
-                      {(isOut || isLow) && (
-                        <Badge variant={isOut ? 'destructive' : 'amber'}>
-                          {isOut ? t('inventory.outOfStock') : t('inventory.lowStock')}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
-                      {formatPaiseToINR(product.unit_price_paise, { alwaysShowPaise: true })} /{' '}
-                      {t(`units.${product.unit}`)}
-                    </p>
-                  </button>
-
-                  <div className="flex shrink-0 items-center gap-2">
-                    <div className="text-right">
-                      <p className="text-sm font-bold tabular-nums text-slate-900">
-                        {formatMilliQuantity(stockMilli)} {t(`units.${product.unit}`)}
-                      </p>
-                      <p className="text-[10px] text-slate-500">{t('inventory.currentStock')}</p>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      aria-label={t('inventory.stockIn')}
-                      onClick={() => setMovementTarget({ product, type: 'purchase_in' })}
-                    >
-                      <Plus className="h-4 w-4 text-teal-700" />
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setFilter(chip.id)}
+                className={cn(
+                  'shrink-0 rounded-full px-3 py-1 font-label text-xs font-semibold transition-colors duration-120',
+                  active
+                    ? 'bg-light-primary text-light-on-primary'
+                    : 'border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low',
+                )}
+              >
+                {chip.label}
+              </button>
             );
           })}
         </div>
+      </div>
+
+      {products.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-light-outline-variant bg-light-surface-container-lowest px-4 py-10 text-center">
+          <div className="mb-3 rounded-full bg-light-surface-variant p-3 text-light-primary">
+            <Package className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <p className="font-title text-sm font-semibold text-light-on-surface">
+            {t('inventory.emptyTitle')}
+          </p>
+          <p className="mt-1 max-w-xs font-body text-xs text-light-on-surface-variant">
+            {t('inventory.emptySubtitle')}
+          </p>
+          <button
+            type="button"
+            onClick={() => setProductDialogOpen(true)}
+            className="mt-4 inline-flex items-center gap-1.5 rounded-[10px] bg-light-primary px-3.5 py-2 font-label text-xs font-semibold text-light-on-primary"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{t('inventory.addProduct')}</span>
+          </button>
+        </div>
+      ) : (
+        <section aria-label="Stock items" className="flex flex-col gap-2">
+          {filteredProducts.map((product) => {
+            const stockMilli = stockMap.get(product.id) ?? 0;
+            const isOut = stockMilli <= 0;
+            const isLow = stockMilli > 0 && stockMilli <= product.low_stock_threshold_milli;
+
+            return (
+              <article
+                key={product.id}
+                className="flex items-center justify-between gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => openProduct(product.id)}
+                  className="flex min-w-0 flex-1 flex-col gap-1 text-left"
+                >
+                  <div className="flex items-center gap-2">
+                    <h2 className="truncate font-title text-base font-semibold text-light-on-surface">
+                      {product.name}
+                    </h2>
+                    {isOut && <Badge variant="destructive">{t('inventory.outOfStock')}</Badge>}
+                    {isLow && <Badge variant="amber">{t('inventory.lowStock')}</Badge>}
+                  </div>
+                  <p className="font-mono text-[11px] font-medium text-light-on-surface-variant tabular-nums">
+                    {product.sku ? `${product.sku} · ` : ''}
+                    {formatPaiseToINR(product.unit_price_paise, { alwaysShowPaise: true })} /{' '}
+                    {t(`units.${product.unit}`)}
+                  </p>
+                </button>
+
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={`${t('inventory.adjustStock')} ${product.name}`}
+                    disabled={isOut}
+                    onClick={() => setMovementTarget({ product, type: 'adjustment_out' })}
+                    className="h-8 w-8 rounded-[10px] border border-light-outline-variant bg-light-surface-container-low font-label text-sm font-semibold text-light-on-surface transition-colors disabled:opacity-40"
+                  >
+                    -
+                  </button>
+                  <span
+                    className={cn(
+                      'min-w-12 text-center font-headline text-sm font-semibold tabular-nums',
+                      isOut ? 'text-light-error' : 'text-light-on-surface',
+                    )}
+                  >
+                    {formatMilliQuantity(stockMilli)} {t(`units.${product.unit}`)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`${t('inventory.stockIn')} ${product.name}`}
+                    onClick={() => setMovementTarget({ product, type: 'purchase_in' })}
+                    className="h-8 w-8 rounded-[10px] border border-light-primary bg-light-surface-variant font-label text-sm font-semibold text-light-primary transition-colors hover:opacity-90"
+                  >
+                    +
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </section>
       )}
 
       <ProductFormDialog open={productDialogOpen} onOpenChange={setProductDialogOpen} />

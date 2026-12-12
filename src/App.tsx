@@ -4,11 +4,15 @@ import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { BottomNav } from '@/components/BottomNav';
 import { StatusHeader } from '@/components/StatusHeader';
+import { AddTransactionScreen } from '@/screens/AddTransactionScreen';
 import { CustomerDetailScreen } from '@/screens/CustomerDetailScreen';
+import { CustomersScreen } from '@/screens/CustomersScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
 import { InventoryScreen } from '@/screens/InventoryScreen';
 import { LedgerActivityScreen } from '@/screens/LedgerActivityScreen';
+import { LoginScreen } from '@/screens/LoginScreen';
 import { SettingsScreen } from '@/screens/SettingsScreen';
+import { SyncStatusScreen } from '@/screens/SyncStatusScreen';
 import { useAppStore } from '@/store/appStore';
 
 export function App() {
@@ -52,15 +56,49 @@ export function App() {
     };
   }, [setBrowserOnline, runSync]);
 
+  if (activeTab === 'add_transaction') {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
+            <AddTransactionScreen />
+          </div>
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
+
+  if (activeTab === 'sync') {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
+            <SyncStatusScreen />
+          </div>
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
+
+  if (activeTab === 'login') {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          <LoginScreen />
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
+
   const viewKey =
-    activeTab === 'home' && selectedCustomerId
+    activeTab === 'customers' && selectedCustomerId
       ? `customer-${selectedCustomerId}`
       : activeTab;
 
   return (
     <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion="user">
-        <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-slate-50 shadow-sm">
+        <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-light-surface">
           <StatusHeader />
 
           <main className="flex-1 px-4 pb-24 pt-4">
@@ -70,18 +108,20 @@ export function App() {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.14, ease: 'easeOut' }}
+                transition={{ duration: 0.12, ease: 'easeOut' }}
               >
                 {activeTab === 'home' ? (
+                  <HomeScreen />
+                ) : activeTab === 'customers' ? (
                   selectedCustomerId ? (
                     <CustomerDetailScreen customerId={selectedCustomerId} />
                   ) : (
-                    <HomeScreen />
+                    <CustomersScreen />
                   )
-                ) : activeTab === 'ledger' ? (
-                  <LedgerActivityScreen />
                 ) : activeTab === 'inventory' ? (
                   <InventoryScreen />
+                ) : activeTab === 'ledger' ? (
+                  <LedgerActivityScreen />
                 ) : (
                   <SettingsScreen />
                 )}

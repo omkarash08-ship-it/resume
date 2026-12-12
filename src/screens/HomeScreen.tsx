@@ -1,27 +1,37 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowDownLeft, ArrowUpRight, Search, UserPlus, Users } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Bell,
+  Plus,
+  RotateCcw,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CreditSaleDialog } from '@/components/dialogs/CreditSaleDialog';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
-import { PaymentDialog } from '@/components/dialogs/PaymentDialog';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { ReminderDialog } from '@/components/dialogs/ReminderDialog';
 import { calculateCustomerBalancesMap, calculateProductStockMap } from '@/db/calculations';
 import { db } from '@/db/database';
+import type { Customer } from '@/db/schemas';
 import { formatPaiseToINR } from '@/lib/money';
+import { formatMilliQuantity } from '@/lib/quantity';
 import { useAppStore } from '@/store/appStore';
 
 export function HomeScreen() {
   const { t } = useTranslation();
   const openCustomer = useAppStore((s) => s.openCustomer);
+  const openCustomersWithFilter = useAppStore((s) => s.openCustomersWithFilter);
+  const openProduct = useAppStore((s) => s.openProduct);
+  const openAddTransaction = useAppStore((s) => s.openAddTransaction);
+  const setActiveTab = useAppStore((s) => s.setActiveTab);
 
-  const [search, setSearch] = useState('');
   const [customerDialogOpen, setCustomerDialogOpen] = useState(false);
-  const [saleDialogOpen, setSaleDialogOpen] = useState(false);
-  const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
+  const [reminderTarget, setReminderTarget] = useState<{
+    customer: Customer;
+    balancePaise: number;
+  } | null>(null);
 
   const customers = useLiveQuery(
     () => db.customers.filter((c) => c.deleted_at === null).sortBy('name'),
@@ -29,7 +39,11 @@ export function HomeScreen() {
     [],
   );
   const entries = useLiveQuery(
-    () => db.ledger_entries.filter((e) => e.deleted_at === null).toArray(),
+    () =>
+      db.ledger_entries
+        .filter((e) => e.deleted_at === null)
+        .reverse()
+        .sortBy('created_at'),
     [],
     [],
   );
@@ -46,190 +60,324 @@ export function HomeScreen() {
 
   const balanceMap = useMemo(() => calculateCustomerBalancesMap(entries), [entries]);
   const stockMap = useMemo(() => calculateProductStockMap(stockMovements), [stockMovements]);
+  const customerMap = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
 
-  const { totalReceivablePaise, totalAdvancePaise } = useMemo(() => {
+  const { totalReceivablePaise, totalGavePaise, totalGotPaise } = useMemo(() => {
     let receivable = 0;
-    let advance = 0;
     for (const c of customers) {
       const bal = balanceMap.get(c.id) ?? 0;
       if (bal > 0) receivable += bal;
-      else if (bal < 0) advance += Math.abs(bal);
     }
-    return { totalReceivablePaise: receivable, totalAdvancePaise: advance };
+
+    let gave = 0;
+    let got = 0;
+    for (const entry of entries) {
+      if (entry.direction === 'debit') gave += entry.amount_paise;
+      else got += entry.amount_paise;
+    }
+
+    return {
+      totalReceivablePaise: receivable,
+      totalGavePaise: gave,
+      totalGotPaise: got,
+    };
+  }, [customers, balanceMap, entries]);
+
+  const dueCustomers = useMemo(() => {
+    return customers
+      .map((customer) => ({
+        customer,
+        balancePaise: balanceMap.get(customer.id) ?? 0,
+      }))
+      .filter((item) => item.balancePaise > 0)
+      .sort((a, b) => b.balancePaise - a.balancePaise)
+      .slice(0, 3);
   }, [customers, balanceMap]);
 
-  const lowStockCount = useMemo(() => {
-    let count = 0;
-    for (const p of products) {
-      const current = stockMap.get(p.id) ?? 0;
-      if (current <= p.low_stock_threshold_milli) count += 1;
-    }
-    return count;
+  const lowStockProducts = useMemo(() => {
+    return products
+      .map((product) => ({
+        product,
+        stockMilli: stockMap.get(product.id) ?? 0,
+      }))
+      .filter((item) => item.stockMilli <= item.product.low_stock_threshold_milli)
+      .sort((a, b) => a.stockMilli - b.stockMilli)
+      .slice(0, 4);
   }, [products, stockMap]);
 
-  const filteredCustomers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q
-      ? customers.filter(
-          (c) => c.name.toLowerCase().includes(q) || c.phone.toLowerCase().includes(q),
-        )
-      : customers;
-
-    return [...list].sort((a, b) => {
-      const balA = balanceMap.get(a.id) ?? 0;
-      const balB = balanceMap.get(b.id) ?? 0;
-      if (balB !== balA) return balB - balA;
-      return a.name.localeCompare(b.name);
-    });
-  }, [customers, search, balanceMap]);
+  const recentEntries = useMemo(() => entries.slice(0, 4), [entries]);
 
   return (
-    <div className="space-y-4">
-      <Card className="overflow-hidden border-0 bg-gradient-to-br from-teal-700 to-teal-900 text-white shadow-md">
-        <CardContent className="space-y-3 p-4">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-xs font-medium text-teal-100">{t('home.toCollect')}</p>
-              <p className="mt-0.5 text-3xl font-bold tracking-tight tabular-nums">
-                {formatPaiseToINR(totalReceivablePaise, { alwaysShowPaise: true })}
-              </p>
-            </div>
-            {totalAdvancePaise > 0 && (
-              <div className="rounded-xl bg-white/15 px-2.5 py-1.5 text-right">
-                <p className="text-[10px] font-medium text-teal-100">{t('home.advanceCredit')}</p>
-                <p className="text-xs font-bold tabular-nums">
-                  {formatPaiseToINR(totalAdvancePaise, { alwaysShowPaise: true })}
-                </p>
-              </div>
-            )}
-          </div>
+    <div className="flex flex-col gap-6">
+      {/* Net Balance Hero Card */}
+      <section
+        aria-label="Ledger summary"
+        className="flex flex-col gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-label text-xs font-semibold text-light-on-surface-variant">
+            {t('home.toCollect')}
+          </span>
+          <span className="font-body text-xs text-light-on-surface-variant">
+            {t('home.customerCount', { count: customers.length })}
+          </span>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-teal-100">
-            <span className="rounded-full bg-white/15 px-2.5 py-0.5 font-medium">
-              {t('home.customerCount', { count: customers.length })}
-            </span>
-            {lowStockCount > 0 && (
-              <span className="rounded-full bg-amber-400/20 px-2.5 py-0.5 font-semibold text-amber-100">
-                {t('home.lowStockCount', { count: lowStockCount })}
+        <p className="font-headline text-[28px] font-bold leading-[34px] tracking-[-0.25px] text-light-primary tabular-nums">
+          {formatPaiseToINR(totalReceivablePaise, { alwaysShowPaise: true })}
+        </p>
+
+        <div className="grid grid-cols-2 gap-3 border-t border-light-outline-variant pt-3">
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center gap-1 text-light-error">
+              <ArrowUp className="h-4 w-4" aria-hidden="true" />
+              <span className="font-label text-xs font-semibold">
+                {t('customer.totalCreditSales')}
               </span>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-3 gap-2">
-        <Button
-          type="button"
-          variant="amber"
-          size="default"
-          className="h-auto flex-col gap-1 py-2.5 text-xs"
-          onClick={() => setSaleDialogOpen(true)}
-          disabled={customers.length === 0}
-        >
-          <ArrowUpRight className="h-4 w-4" />
-          <span className="truncate">{t('home.quickCreditSale')}</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="emerald"
-          size="default"
-          className="h-auto flex-col gap-1 py-2.5 text-xs"
-          onClick={() => setPaymentDialogOpen(true)}
-          disabled={customers.length === 0}
-        >
-          <ArrowDownLeft className="h-4 w-4" />
-          <span className="truncate">{t('home.quickPayment')}</span>
-        </Button>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="default"
-          className="h-auto flex-col gap-1 py-2.5 text-xs"
-          onClick={() => setCustomerDialogOpen(true)}
-        >
-          <UserPlus className="h-4 w-4 text-teal-700" />
-          <span className="truncate">{t('home.addCustomer')}</span>
-        </Button>
-      </div>
-
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('home.searchCustomers')}
-          className="pl-10"
-        />
-      </div>
-
-      {customers.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-10 text-center">
-            <div className="mb-3 rounded-full bg-teal-50 p-3 text-teal-700">
-              <Users className="h-6 w-6" />
             </div>
-            <p className="text-sm font-semibold text-slate-900">{t('home.emptyTitle')}</p>
-            <p className="mt-1 max-w-xs text-xs text-slate-500">{t('home.emptySubtitle')}</p>
-            <Button
+            <p className="font-headline text-lg font-semibold text-light-on-surface tabular-nums">
+              {formatPaiseToINR(totalGavePaise, { alwaysShowPaise: true })}
+            </p>
+          </div>
+          <div className="flex flex-col gap-1 border-l border-light-outline-variant pl-3">
+            <div className="flex items-center gap-1 text-success">
+              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              <span className="font-label text-xs font-semibold">
+                {t('customer.totalPayments')}
+              </span>
+            </div>
+            <p className="font-headline text-lg font-semibold text-light-on-surface tabular-nums">
+              {formatPaiseToINR(totalGotPaise, { alwaysShowPaise: true })}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Primary Quick Actions */}
+      <section aria-label="Quick actions" className="grid grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => openAddTransaction()}
+          className="inline-flex items-center justify-center gap-1.5 rounded-[10px] bg-light-primary px-3 py-3 font-label text-sm font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          <span>{t('home.quickCreditSale')}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => openCustomersWithFilter('due')}
+          className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-light-outline-variant bg-light-surface-container-lowest px-3 py-3 font-label text-sm font-semibold text-light-primary transition-colors duration-120 hover:bg-light-surface-container-low"
+        >
+          <Bell className="h-4 w-4" aria-hidden="true" />
+          <span>{t('home.remindersAction')}</span>
+        </button>
+      </section>
+
+      {/* Due Reminders */}
+      <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-headline text-lg font-semibold text-light-on-surface">
+            {t('home.dueReminders')}
+          </h2>
+          <button
+            type="button"
+            onClick={() => setActiveTab('customers')}
+            className="font-label text-xs font-semibold text-light-primary hover:underline"
+          >
+            {t('home.viewAll')}
+          </button>
+        </div>
+
+        {customers.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-light-outline-variant bg-light-surface-container-lowest px-4 py-8 text-center">
+            <div className="mb-3 rounded-full bg-light-surface-variant p-3 text-light-primary">
+              <Users className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <p className="font-title text-sm font-semibold text-light-on-surface">
+              {t('home.emptyTitle')}
+            </p>
+            <p className="mt-1 max-w-xs font-body text-xs text-light-on-surface-variant">
+              {t('home.emptySubtitle')}
+            </p>
+            <button
               type="button"
-              className="mt-4"
-              size="sm"
               onClick={() => setCustomerDialogOpen(true)}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-[10px] bg-light-primary px-3.5 py-2 font-label text-xs font-semibold text-light-on-primary transition-colors hover:bg-light-primary-container"
             >
-              <UserPlus className="h-4 w-4" />
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
               <span>{t('home.addCustomer')}</span>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : filteredCustomers.length === 0 ? (
-        <p className="py-8 text-center text-sm text-slate-500">{t('home.noSearchMatch')}</p>
-      ) : (
-        <div className="space-y-2">
-          {filteredCustomers.map((customer) => {
-            const balance = balanceMap.get(customer.id) ?? 0;
-            return (
-              <button
+            </button>
+          </div>
+        ) : dueCustomers.length === 0 ? (
+          <div className="rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4 text-center font-body text-xs text-light-on-surface-variant">
+            {t('home.settledLabel')}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2">
+            {dueCustomers.map(({ customer, balancePaise }) => (
+              <article
                 key={customer.id}
-                type="button"
-                onClick={() => openCustomer(customer.id)}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-xs transition-colors hover:border-teal-300 active:bg-slate-50"
+                className="flex items-center justify-between gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-slate-900">{customer.name}</p>
-                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                <button
+                  type="button"
+                  onClick={() => openCustomer(customer.id)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <h3 className="truncate font-title text-base font-semibold text-light-on-surface">
+                    {customer.name}
+                  </h3>
+                  <p className="truncate font-body text-xs text-light-on-surface-variant">
                     {customer.phone || t('customer.noPhone')}
                   </p>
+                </button>
+                <div className="flex shrink-0 items-center gap-3">
+                  <span className="font-headline text-base font-semibold text-light-error tabular-nums">
+                    {formatPaiseToINR(balancePaise, { alwaysShowPaise: true })}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReminderTarget({ customer, balancePaise })}
+                    className="inline-flex items-center justify-center rounded-[10px] bg-light-surface-container-low px-3 py-1.5 font-label text-xs font-semibold text-light-primary transition-colors duration-120 hover:bg-light-surface-variant"
+                  >
+                    {t('customer.sendReminder')}
+                  </button>
                 </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
-                <div className="shrink-0 text-right">
-                  <p
-                    className={`text-sm font-bold tabular-nums ${
-                      balance > 0
-                        ? 'text-rose-700'
-                        : balance < 0
-                          ? 'text-emerald-700'
-                          : 'text-slate-600'
+      {/* Low Stock Alerts */}
+      {lowStockProducts.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-lg font-semibold text-light-on-surface">
+              {t('home.lowStockAlerts')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setActiveTab('inventory')}
+              className="font-label text-xs font-semibold text-light-primary hover:underline"
+            >
+              {t('home.manageStock')}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 items-stretch gap-2">
+            {lowStockProducts.map(({ product, stockMilli }) => {
+              const isOut = stockMilli <= 0;
+              return (
+                <button
+                  key={product.id}
+                  type="button"
+                  onClick={() => openProduct(product.id)}
+                  className="flex h-full flex-col justify-between gap-2 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3 text-left transition-colors duration-120 hover:bg-light-surface-container-low"
+                >
+                  <div className="flex items-start justify-between gap-1.5">
+                    <span className="line-clamp-2 font-title text-sm font-semibold text-light-on-surface">
+                      {product.name}
+                    </span>
+                    <span
+                      className={`inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 font-label text-[11px] font-semibold tabular-nums ${
+                        isOut
+                          ? 'bg-light-error-container text-light-on-error-container'
+                          : 'bg-warning-container text-on-warning-container'
+                      }`}
+                    >
+                      {t('home.leftLabel', {
+                        qty: formatMilliQuantity(stockMilli),
+                      })}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] font-medium text-light-on-surface-variant">
+                    {product.sku || t(`units.${product.unit}`)}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Recent Activity */}
+      {recentEntries.length > 0 && (
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-headline text-lg font-semibold text-light-on-surface">
+              {t('home.recentActivity')}
+            </h2>
+            <button
+              type="button"
+              onClick={() => setActiveTab('ledger')}
+              className="font-label text-xs font-semibold text-light-primary hover:underline"
+            >
+              {t('home.fullHistory')}
+            </button>
+          </div>
+
+          <div className="divide-y divide-light-outline-variant rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest">
+            {recentEntries.map((entry) => {
+              const customer = customerMap.get(entry.customer_id);
+              const isDebit = entry.direction === 'debit';
+              const isReversal = entry.entry_type === 'reversal';
+              const timeLabel = new Date(entry.created_at).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+              const subtitle = entry.payment_method
+                ? `${t(`paymentMethods.${entry.payment_method}`)} · ${timeLabel}`
+                : `${t(`entryTypes.${entry.entry_type}`)} · ${timeLabel}`;
+
+              return (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => openCustomer(entry.customer_id)}
+                  className="flex w-full items-center justify-between gap-3 p-3 text-left transition-colors hover:bg-light-surface-container-low"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                        isReversal
+                          ? 'bg-light-surface-container text-light-on-surface-variant'
+                          : isDebit
+                            ? 'bg-light-error-container text-light-on-error-container'
+                            : 'bg-success-container text-on-success-container'
+                      }`}
+                    >
+                      {isReversal ? (
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                      ) : isDebit ? (
+                        <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <ArrowDown className="h-4 w-4" aria-hidden="true" />
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate font-title text-sm font-semibold text-light-on-surface">
+                        {customer?.name ?? entry.customer_id}
+                      </p>
+                      <p className="truncate font-body text-xs text-light-on-surface-variant">
+                        {subtitle}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 font-headline text-base font-semibold tabular-nums ${
+                      isDebit ? 'text-light-error' : 'text-success'
                     }`}
                   >
-                    {formatPaiseToINR(Math.abs(balance), { alwaysShowPaise: true })}
-                  </p>
-                  <Badge
-                    variant={balance > 0 ? 'destructive' : balance < 0 ? 'emerald' : 'secondary'}
-                    className="mt-1"
-                  >
-                    {balance > 0
-                      ? t('home.dueLabel')
-                      : balance < 0
-                        ? t('home.advanceLabel')
-                        : t('home.settledLabel')}
-                  </Badge>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+                    {isDebit ? '-' : '+'}
+                    {formatPaiseToINR(entry.amount_paise, { alwaysShowPaise: true })}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       <CustomerFormDialog
@@ -237,8 +385,15 @@ export function HomeScreen() {
         onOpenChange={setCustomerDialogOpen}
         onSaved={(c) => openCustomer(c.id)}
       />
-      <CreditSaleDialog open={saleDialogOpen} onOpenChange={setSaleDialogOpen} />
-      <PaymentDialog open={paymentDialogOpen} onOpenChange={setPaymentDialogOpen} />
+
+      <ReminderDialog
+        open={reminderTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setReminderTarget(null);
+        }}
+        customer={reminderTarget?.customer ?? null}
+        balancePaise={reminderTarget?.balancePaise ?? 0}
+      />
     </div>
   );
 }

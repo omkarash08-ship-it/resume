@@ -33,7 +33,7 @@ describe('App UI offline-first flow and i18n rendering', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Kaveri Mart')).toBeInTheDocument();
+      expect(screen.getAllByText('Kaveri Mart').length).toBeGreaterThan(0);
     });
     expect(screen.getAllByText('₹250.50').length).toBeGreaterThan(0);
 

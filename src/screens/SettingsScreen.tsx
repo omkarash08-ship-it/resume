@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Download, RefreshCw } from 'lucide-react';
+import { Check, Download, LogIn, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,7 @@ import { isSupabaseConfigured } from '@/sync/config';
 export function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const deviceId = useAppStore((s) => s.deviceId);
+  const setActiveTab = useAppStore((s) => s.setActiveTab);
   const browserOnline = useAppStore((s) => s.browserOnline);
   const simulatedOffline = useAppStore((s) => s.simulatedOffline);
   const setSimulatedOffline = useAppStore((s) => s.setSimulatedOffline);
@@ -121,7 +122,9 @@ export function SettingsScreen() {
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-bold text-slate-900">{t('settings.title')}</h2>
+      <h2 className="font-headline text-2xl font-bold text-light-on-surface">
+        {t('settings.title')}
+      </h2>
 
       <Card>
         <CardHeader>
@@ -180,7 +183,7 @@ export function SettingsScreen() {
             </div>
 
             {profileSavedMsg && (
-              <p className="flex items-center gap-1 text-xs font-semibold text-emerald-700">
+              <p className="flex items-center gap-1 text-xs font-semibold text-success">
                 <Check className="h-3.5 w-3.5" />
                 <span>{t('settings.profileSaved')}</span>
               </p>
@@ -198,10 +201,12 @@ export function SettingsScreen() {
           <CardTitle>{t('settings.syncEngine')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-xs">
-          <div className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
+          <div className="flex items-center justify-between gap-3 rounded-[10px] bg-light-surface-container-low p-3">
             <div className="space-y-0.5">
-              <p className="font-semibold text-slate-900">{t('settings.simulateOffline')}</p>
-              <p className="text-[11px] text-slate-500">{t('settings.simulateOfflineHint')}</p>
+              <p className="font-semibold text-light-on-surface">{t('settings.simulateOffline')}</p>
+              <p className="text-[11px] text-light-on-surface-variant">
+                {t('settings.simulateOfflineHint')}
+              </p>
             </div>
             <Switch
               checked={simulatedOffline}
@@ -214,34 +219,36 @@ export function SettingsScreen() {
             />
           </div>
 
-          <div className="space-y-2 rounded-xl border border-slate-100 p-3">
+          <div className="space-y-2 rounded-[10px] border border-light-outline-variant p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500">{t('settings.backendMode')}</span>
+              <span className="text-light-on-surface-variant">{t('settings.backendMode')}</span>
               <Badge variant="outline">
                 {isSupabaseConfigured() ? t('settings.modeSupabase') : t('settings.modeReplica')}
               </Badge>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500">{t('settings.pendingQueue')}</span>
-              <span className="font-bold tabular-nums text-slate-900">{pendingOpsCount}</span>
+              <span className="text-light-on-surface-variant">{t('settings.pendingQueue')}</span>
+              <span className="font-bold tabular-nums text-light-on-surface">
+                {pendingOpsCount}
+              </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500">{t('settings.ackedQueue')}</span>
-              <span className="font-bold tabular-nums text-emerald-700">{ackedOpsCount}</span>
+              <span className="text-light-on-surface-variant">{t('settings.ackedQueue')}</span>
+              <span className="font-bold tabular-nums text-success">{ackedOpsCount}</span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500">{t('settings.lastCursor')}</span>
-              <span className="font-mono font-semibold text-slate-800">
+              <span className="text-light-on-surface-variant">{t('settings.lastCursor')}</span>
+              <span className="font-mono font-semibold text-light-on-surface">
                 #{syncState?.last_pulled_seq ?? 0}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-slate-500">{t('settings.deviceId')}</span>
-              <span className="font-mono text-[11px] text-slate-600">
+              <span className="text-light-on-surface-variant">{t('settings.deviceId')}</span>
+              <span className="font-mono text-[11px] text-light-on-surface-variant">
                 {deviceId.slice(0, 8)}...
               </span>
             </div>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-light-on-surface-variant">
               {syncState?.last_synced_at
                 ? t('status.lastSynced', {
                     time: new Date(syncState.last_synced_at).toLocaleTimeString(),
@@ -251,7 +258,7 @@ export function SettingsScreen() {
           </div>
 
           {lastSyncSummary && (
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+            <div className="rounded-[10px] border border-success bg-success-container px-3 py-2 text-xs font-medium text-on-success-container">
               {t('settings.syncResult', {
                 pushed: lastSyncSummary.pushedCount,
                 pulled: lastSyncSummary.pulledCount,
@@ -288,10 +295,19 @@ export function SettingsScreen() {
             <span>{t('settings.exportJson')}</span>
           </Button>
           {backupMsg && (
-            <p className="text-center text-xs font-semibold text-emerald-700">
+            <p className="text-center text-xs font-semibold text-success">
               {t('settings.backupDownloaded')}
             </p>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => setActiveTab('login')}
+          >
+            <LogIn className="h-4 w-4" />
+            <span>{t('settings.accountScreen')}</span>
+          </Button>
         </CardContent>
       </Card>
     </div>

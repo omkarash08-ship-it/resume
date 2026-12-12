@@ -2,17 +2,15 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Archive,
-  ArrowDownLeft,
+  ArrowDown,
   ArrowLeft,
-  ArrowUpRight,
+  ArrowUp,
   Bell,
   Pencil,
   RotateCcw,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { CreditSaleDialog } from '@/components/dialogs/CreditSaleDialog';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
-import { PaymentDialog } from '@/components/dialogs/PaymentDialog';
 import { ReminderDialog } from '@/components/dialogs/ReminderDialog';
 import { ReverseEntryDialog } from '@/components/dialogs/ReverseEntryDialog';
 import { Badge } from '@/components/ui/badge';
@@ -33,12 +31,11 @@ interface CustomerDetailScreenProps {
 export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) {
   const { t } = useTranslation();
   const openCustomer = useAppStore((s) => s.openCustomer);
+  const openAddTransaction = useAppStore((s) => s.openAddTransaction);
   const deviceId = useAppStore((s) => s.deviceId);
   const runSync = useAppStore((s) => s.runSync);
 
   const [editOpen, setEditOpen] = useState(false);
-  const [saleOpen, setSaleOpen] = useState(false);
-  const [paymentOpen, setPaymentOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [entryToReverse, setEntryToReverse] = useState<LedgerEntry | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
@@ -127,13 +124,13 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
             aria-label={t('customer.deleteCustomer')}
             onClick={() => void handleArchiveCustomer()}
           >
-            <Archive className="h-4 w-4 text-slate-500" />
+            <Archive className="h-4 w-4 text-light-on-surface-variant" />
           </Button>
         </div>
       </div>
 
       {archiveError && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+        <div className="rounded-[10px] border border-warning bg-warning-container px-3 py-2 text-xs font-medium text-on-warning-container">
           {archiveError}
         </div>
       )}
@@ -142,11 +139,15 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
         <CardContent className="space-y-3 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-bold text-slate-900">{customer.name}</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="truncate font-headline text-lg font-bold text-light-on-surface">
+                {customer.name}
+              </h2>
+              <p className="font-mono text-xs text-light-on-surface-variant">
                 {customer.phone || t('customer.noPhone')}
               </p>
-              {customer.notes && <p className="mt-1 text-xs text-slate-600">{customer.notes}</p>}
+              {customer.notes && (
+                <p className="mt-1 text-xs text-light-on-surface-variant">{customer.notes}</p>
+              )}
             </div>
             <Badge
               variant={
@@ -165,29 +166,35 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
             </Badge>
           </div>
 
-          <div className="rounded-2xl bg-slate-50 p-3">
-            <p className="text-xs font-medium text-slate-500">{t('customer.balanceDue')}</p>
+          <div className="rounded-[10px] bg-light-surface-container-low p-3">
+            <p className="font-label text-xs font-semibold text-light-on-surface-variant">
+              {t('customer.balanceDue')}
+            </p>
             <p
-              className={`mt-0.5 text-2xl font-bold tabular-nums ${
+              className={`mt-0.5 font-headline text-2xl font-bold tabular-nums ${
                 summary.balancePaise > 0
-                  ? 'text-rose-700'
+                  ? 'text-light-error'
                   : summary.balancePaise < 0
-                    ? 'text-emerald-700'
-                    : 'text-slate-900'
+                    ? 'text-success'
+                    : 'text-light-on-surface'
               }`}
             >
               {formatPaiseToINR(Math.abs(summary.balancePaise), { alwaysShowPaise: true })}
             </p>
-            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-slate-200/80 pt-2 text-xs">
+            <div className="mt-2 grid grid-cols-2 gap-2 border-t border-light-outline-variant pt-2 text-xs">
               <div>
-                <span className="text-slate-500">{t('customer.totalCreditSales')}: </span>
-                <span className="font-semibold tabular-nums text-slate-800">
+                <span className="text-light-on-surface-variant">
+                  {t('customer.totalCreditSales')}:{' '}
+                </span>
+                <span className="font-semibold tabular-nums text-light-on-surface">
                   {formatPaiseToINR(summary.totalCreditSalesPaise)}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-slate-500">{t('customer.totalPayments')}: </span>
-                <span className="font-semibold tabular-nums text-emerald-700">
+                <span className="text-light-on-surface-variant">
+                  {t('customer.totalPayments')}:{' '}
+                </span>
+                <span className="font-semibold tabular-nums text-success">
                   {formatPaiseToINR(summary.totalPaymentsPaise)}
                 </span>
               </div>
@@ -200,9 +207,11 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
               variant="amber"
               size="sm"
               className="h-10"
-              onClick={() => setSaleOpen(true)}
+              onClick={() =>
+                openAddTransaction({ direction: 'credit_sale', customerId: customer.id })
+              }
             >
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <ArrowUp className="h-3.5 w-3.5" />
               <span className="truncate">{t('customer.newSale')}</span>
             </Button>
             <Button
@@ -210,9 +219,9 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
               variant="emerald"
               size="sm"
               className="h-10"
-              onClick={() => setPaymentOpen(true)}
+              onClick={() => openAddTransaction({ direction: 'payment', customerId: customer.id })}
             >
-              <ArrowDownLeft className="h-3.5 w-3.5" />
+              <ArrowDown className="h-3.5 w-3.5" />
               <span className="truncate">{t('customer.newPayment')}</span>
             </Button>
             <Button
@@ -222,7 +231,7 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
               className="h-10"
               onClick={() => setReminderOpen(true)}
             >
-              <Bell className="h-3.5 w-3.5 text-teal-700" />
+              <Bell className="h-3.5 w-3.5 text-light-primary" />
               <span className="truncate">{t('customer.sendReminder')}</span>
             </Button>
           </div>
@@ -230,13 +239,13 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
       </Card>
 
       <div className="space-y-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+        <h3 className="font-label text-xs font-bold uppercase tracking-wider text-light-on-surface-variant">
           {t('customer.ledgerTimeline')}
         </h3>
 
         {entries.length === 0 ? (
           <Card className="border-dashed">
-            <CardContent className="py-8 text-center text-xs text-slate-500">
+            <CardContent className="py-8 text-center text-xs text-light-on-surface-variant">
               {t('customer.noEntries')}
             </CardContent>
           </Card>
@@ -255,7 +264,7 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
                         <Badge
                           variant={
                             entry.entry_type === 'credit_sale'
-                              ? 'amber'
+                              ? 'destructive'
                               : entry.entry_type === 'payment'
                                 ? 'emerald'
                                 : 'secondary'
@@ -272,25 +281,25 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
                           <Badge variant="destructive">{t('customer.reversedBadge')}</Badge>
                         )}
                       </div>
-                      <p className="mt-1 text-[11px] text-slate-400">
+                      <p className="mt-1 font-mono text-[11px] text-light-on-surface-variant">
                         {new Date(entry.created_at).toLocaleString()}
                       </p>
                     </div>
 
                     <div className="text-right">
                       <p
-                        className={`text-sm font-bold tabular-nums ${
-                          entry.direction === 'debit' ? 'text-rose-700' : 'text-emerald-700'
+                        className={`font-headline text-sm font-bold tabular-nums ${
+                          entry.direction === 'debit' ? 'text-light-error' : 'text-success'
                         } ${isReversed ? 'line-through' : ''}`}
                       >
-                        {entry.direction === 'debit' ? '+' : '-'}
+                        {entry.direction === 'debit' ? '-' : '+'}
                         {formatPaiseToINR(entry.amount_paise, { alwaysShowPaise: true })}
                       </p>
                       {!isReversal && !isReversed && (
                         <button
                           type="button"
                           onClick={() => setEntryToReverse(entry)}
-                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-rose-700"
+                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-light-on-surface-variant hover:text-light-error"
                         >
                           <RotateCcw className="h-3 w-3" />
                           <span>{t('customer.reverseAction')}</span>
@@ -300,7 +309,7 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
                   </div>
 
                   {linkedItems.length > 0 && (
-                    <div className="space-y-1 rounded-xl bg-slate-50 p-2 text-xs text-slate-600">
+                    <div className="space-y-1 rounded-[10px] bg-light-surface-container-low p-2 text-xs text-light-on-surface-variant">
                       {linkedItems.map((item) => {
                         const prod = productMap.get(item.product_id);
                         return (
@@ -319,7 +328,9 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
                     </div>
                   )}
 
-                  {entry.note && <p className="text-xs text-slate-600">{entry.note}</p>}
+                  {entry.note && (
+                    <p className="text-xs text-light-on-surface-variant">{entry.note}</p>
+                  )}
                 </CardContent>
               </Card>
             );
@@ -331,16 +342,6 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
         open={editOpen}
         onOpenChange={setEditOpen}
         existingCustomer={customer}
-      />
-      <CreditSaleDialog
-        open={saleOpen}
-        onOpenChange={setSaleOpen}
-        defaultCustomerId={customer.id}
-      />
-      <PaymentDialog
-        open={paymentOpen}
-        onOpenChange={setPaymentOpen}
-        defaultCustomerId={customer.id}
       />
       <ReminderDialog
         open={reminderOpen}
