@@ -18,6 +18,7 @@ export type CustomerFilter = 'all' | 'due' | 'settled';
 
 interface AppState {
   deviceId: string;
+  unlocked: boolean;
   activeTab: AppTab;
   previousTab: AppTab;
   selectedCustomerId: string | null;
@@ -31,6 +32,8 @@ interface AppState {
   lastSyncSummary: ReconcileSummary | null;
   lastSyncError: string | null;
 
+  unlockApp: () => void;
+  lockApp: () => void;
   setActiveTab: (tab: AppTab) => void;
   goBack: () => void;
   openCustomer: (customerId: string | null) => void;
@@ -48,6 +51,7 @@ interface AppState {
 
 export const useAppStore = create<AppState>((set, get) => ({
   deviceId: getOrCreateDeviceId(),
+  unlocked: false,
   activeTab: 'home',
   previousTab: 'home',
   selectedCustomerId: null,
@@ -60,6 +64,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   syncStatus: 'idle',
   lastSyncSummary: null,
   lastSyncError: null,
+
+  unlockApp: () => set({ unlocked: true, activeTab: 'home' }),
+
+  lockApp: () => set({ unlocked: false, activeTab: 'home', selectedCustomerId: null }),
 
   setActiveTab: (tab) => {
     const cur = get().activeTab;

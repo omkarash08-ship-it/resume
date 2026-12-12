@@ -1,14 +1,27 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/App';
 import { db } from '@/db/database';
 import { createCustomer, recordCreditSale } from '@/db/repository';
 import { changeAppLanguage } from '@/i18n';
+import { clearBiometricCredential } from '@/lib/biometrics';
+import { clearStoredPin, setStoredPin } from '@/lib/pin';
+import { useAppStore } from '@/store/appStore';
 
-describe('App UI offline-first flow and i18n rendering', () => {
+function enterSixDigitPin(pin: string) {
+  for (let i = 0; i < 6; i += 1) {
+    const input = screen.getByLabelText(`PIN digit ${i + 1}`);
+    fireEvent.change(input, { target: { value: pin.charAt(i) } });
+  }
+}
+
+describe('App UI offline-first flow, intro 6-digit PIN gate, fingerprint unlock, and i18n rendering', () => {
   beforeEach(async () => {
     changeAppLanguage('en');
+    clearStoredPin();
+    clearBiometricCredential();
+    useAppStore.getState().lockApp();
     await Promise.all([
       db.customers.clear(),
       db.products.clear(),
@@ -22,7 +35,7 @@ describe('App UI offline-first flow and i18n rendering', () => {
     ]);
   });
 
-  it('renders live computed receivables from Dexie and switches languages cleanly', async () => {
+  it('shows intro with Next, enforces 6-digit PIN, renders Dexie receivables, resets PIN in Settings, and switches languages', async () => {
     const customer = await createCustomer(db, { name: 'Kaveri Mart', phone: '9876543210' });
     await recordCreditSale(db, {
       customerId: customer.id,
@@ -32,26 +45,128 @@ describe('App UI offline-first flow and i18n rendering', () => {
 
     render(<App />);
 
+    // 1. Intro page appears first with "Next" button
+    expect(screen.getByText('Next')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Next'));
+
+    // 2. Set initial 6-digit PIN
+    await waitFor(() => {
+      expect(screen.getByText('Set your 6-digit PIN')).toBeInTheDocument();
+    });
+    enterSixDigitPin('123456');
+    fireEvent.click(screen.getByText('Set PIN & Continue'));
+
+    // 3. Main page renders live computed receivables from Dexie
     await waitFor(() => {
       expect(screen.getAllByText('Kaveri Mart').length).toBeGreaterThan(0);
     });
     expect(screen.getAllByText('₹250.50').length).toBeGreaterThan(0);
 
-    // Navigate to Settings and switch language to Kannada
+    // 4. Navigate to Settings and reset the 6-digit PIN
     fireEvent.click(screen.getByText('Settings'));
     await waitFor(() => {
-      expect(screen.getByText('ಕನ್ನಡ')).toBeInTheDocument();
+      expect(screen.getByLabelText('New 6-Digit PIN')).toBeInTheDocument();
     });
-    fireEvent.click(screen.getByText('ಕನ್ನಡ'));
+    fireEvent.change(screen.getByLabelText('New 6-Digit PIN'), { target: { value: '654321' } });
+    fireEvent.click(screen.getByText('Reset 6-Digit PIN'));
+    await waitFor(() => {
+      expect(screen.getByText('6-digit PIN updated.')).toBeInTheDocument();
+    });
 
+    // 5. Switch language to Kannada and Hindi
+    fireEvent.click(screen.getByText('ಕನ್ನಡ'));
     await waitFor(() => {
       expect(screen.getByText('ಸೆಟ್ಟಿಂಗ್‌ಗಳು ಮತ್ತು ಸಿಂಕ್')).toBeInTheDocument();
     });
 
-    // Switch to Hindi
     fireEvent.click(screen.getByText('हिन्दी'));
     await waitFor(() => {
       expect(screen.getByText('सेटिंग्स और सिंक')).toBeInTheDocument();
     });
+
+    // 6. Lock app, go through Intro -> Next, verify old PIN fails and new PIN unlocks
+    fireEvent.click(screen.getByText('ऐप लॉक करें और परिचय देखें'));
+    await waitFor(() => {
+      expect(screen.getByText('आगे बढ़ें')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('आगे बढ़ें'));
+
+    enterSixDigitPin('123456');
+    fireEvent.click(screen.getByText('बही-खाता खोलें'));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toBeInTheDocument();
+    });
+
+    enterSixDigitPin('654321');
+    fireEvent.click(screen.getByText('बही-खाता खोलें'));
+    await waitFor(() => {
+      expect(screen.getAllByText('Kaveri Mart').length).toBeGreaterThan(0);
+    });
+  });
+
+  it('enables fingerprint unlock in Settings and unlocks from Intro via WebAuthn', async () => {
+    setStoredPin('112233');
+    useAppStore.getState().unlockApp();
+
+    const originalSecureContext = window.isSecureContext;
+    const originalPublicKeyCredential = window.PublicKeyCredential;
+    const originalCredentials = navigator.credentials;
+
+    Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
+    Object.defineProperty(window, 'PublicKeyCredential', {
+      value: {
+        isUserVerifyingPlatformAuthenticatorAvailable: vi.fn().mockResolvedValue(true),
+      },
+      configurable: true,
+    });
+    Object.defineProperty(navigator, 'credentials', {
+      value: {
+        create: vi.fn().mockResolvedValue({ rawId: new Uint8Array([1, 2, 3, 4]).buffer }),
+        get: vi.fn().mockResolvedValue({ id: 'cred-1' }),
+      },
+      configurable: true,
+    });
+
+    try {
+      render(<App />);
+
+      fireEvent.click(screen.getByText('Settings'));
+      await waitFor(() => {
+        expect(screen.getByText('Enable Fingerprint Unlock')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByText('Enable Fingerprint Unlock'));
+      await waitFor(() => {
+        expect(screen.getByText('Fingerprint unlock enabled.')).toBeInTheDocument();
+      });
+
+      fireEvent.click(screen.getByText('Lock App & Show Intro'));
+      await waitFor(() => {
+        expect(screen.getByText('Next')).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByText('Next'));
+
+      await waitFor(() => {
+        expect(screen.getByText('Unlock with Fingerprint')).toBeInTheDocument();
+      });
+      fireEvent.click(screen.getByText('Unlock with Fingerprint'));
+
+      await waitFor(() => {
+        expect(screen.getByText('Net Receivable')).toBeInTheDocument();
+      });
+    } finally {
+      Object.defineProperty(window, 'isSecureContext', {
+        value: originalSecureContext,
+        configurable: true,
+      });
+      Object.defineProperty(window, 'PublicKeyCredential', {
+        value: originalPublicKeyCredential,
+        configurable: true,
+      });
+      Object.defineProperty(navigator, 'credentials', {
+        value: originalCredentials,
+        configurable: true,
+      });
+    }
   });
 });

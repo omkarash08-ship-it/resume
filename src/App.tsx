@@ -8,6 +8,7 @@ import { AddTransactionScreen } from '@/screens/AddTransactionScreen';
 import { CustomerDetailScreen } from '@/screens/CustomerDetailScreen';
 import { CustomersScreen } from '@/screens/CustomersScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
+import { IntroScreen } from '@/screens/IntroScreen';
 import { InventoryScreen } from '@/screens/InventoryScreen';
 import { LedgerActivityScreen } from '@/screens/LedgerActivityScreen';
 import { LoginScreen } from '@/screens/LoginScreen';
@@ -17,6 +18,7 @@ import { useAppStore } from '@/store/appStore';
 
 export function App() {
   const { t, i18n } = useTranslation();
+  const unlocked = useAppStore((s) => s.unlocked);
   const activeTab = useAppStore((s) => s.activeTab);
   const selectedCustomerId = useAppStore((s) => s.selectedCustomerId);
   const setBrowserOnline = useAppStore((s) => s.setBrowserOnline);
@@ -55,6 +57,16 @@ export function App() {
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [setBrowserOnline, runSync]);
+
+  if (!unlocked) {
+    return (
+      <LazyMotion features={domAnimation}>
+        <MotionConfig reducedMotion="user">
+          <IntroScreen />
+        </MotionConfig>
+      </LazyMotion>
+    );
+  }
 
   if (activeTab === 'add_transaction') {
     return (

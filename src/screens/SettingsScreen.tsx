@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Check, Download, LogIn, RefreshCw } from 'lucide-react';
+import { Check, Download, Fingerprint, KeyRound, Lock, LogIn, RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,13 @@ import {
 } from '@/db/repository';
 import type { SupportedLocale } from '@/db/schemas';
 import { changeAppLanguage } from '@/i18n';
+import {
+  clearBiometricCredential,
+  hasConfiguredBiometric,
+  isSecureBiometricContext,
+  registerBiometricCredential,
+} from '@/lib/biometrics';
+import { hasConfiguredPin, isValidSixDigitPin, setStoredPin } from '@/lib/pin';
 import { useAppStore } from '@/store/appStore';
 import { isSupabaseConfigured } from '@/sync/config';
 
@@ -24,6 +31,7 @@ export function SettingsScreen() {
   const { t, i18n } = useTranslation();
   const deviceId = useAppStore((s) => s.deviceId);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
+  const lockApp = useAppStore((s) => s.lockApp);
   const browserOnline = useAppStore((s) => s.browserOnline);
   const simulatedOffline = useAppStore((s) => s.simulatedOffline);
   const setSimulatedOffline = useAppStore((s) => s.setSimulatedOffline);
@@ -58,6 +66,14 @@ export function SettingsScreen() {
   const [upiId, setUpiId] = useState('');
   const [profileSavedMsg, setProfileSavedMsg] = useState(false);
   const [backupMsg, setBackupMsg] = useState(false);
+  const [newPinInput, setNewPinInput] = useState('');
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [pinUpdatedMsg, setPinUpdatedMsg] = useState(false);
+  const [pinActive, setPinActive] = useState(() => hasConfiguredPin());
+  const [biometricEnabled, setBiometricEnabled] = useState(() => hasConfiguredBiometric());
+  const [biometricBusy, setBiometricBusy] = useState(false);
+  const [biometricMsg, setBiometricMsg] = useState<string | null>(null);
+  const [biometricError, setBiometricError] = useState<string | null>(null);
 
   useEffect(() => {
     if (settings) {
@@ -116,6 +132,44 @@ export function SettingsScreen() {
     URL.revokeObjectURL(url);
     setBackupMsg(true);
     setTimeout(() => setBackupMsg(false), 2500);
+  }
+
+  function handleResetPin(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = newPinInput.replace(/\D/g, '');
+    if (!isValidSixDigitPin(cleaned)) {
+      setPinError(t('settings.invalidPinError'));
+      return;
+    }
+    setStoredPin(cleaned);
+    setPinActive(true);
+    setNewPinInput('');
+    setPinError(null);
+    setPinUpdatedMsg(true);
+    setTimeout(() => setPinUpdatedMsg(false), 2500);
+  }
+
+  async function handleEnableBiometric() {
+    setBiometricError(null);
+    setBiometricMsg(null);
+    setBiometricBusy(true);
+    try {
+      await registerBiometricCredential(shopName || t('app.name'));
+      setBiometricEnabled(true);
+      setBiometricMsg(t('settings.biometricEnabledSuccess'));
+      setTimeout(() => setBiometricMsg(null), 2500);
+    } catch {
+      setBiometricError(t('settings.biometricError'));
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
+
+  function handleDisableBiometric() {
+    clearBiometricCredential();
+    setBiometricEnabled(false);
+    setBiometricMsg(null);
+    setBiometricError(null);
   }
 
   const effectiveOnline = browserOnline && !simulatedOffline;
@@ -277,6 +331,111 @@ export function SettingsScreen() {
             <RefreshCw className={`h-4 w-4 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
             <span>{t('status.syncNow')}</span>
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0">
+          <CardTitle>{t('settings.pinSecurityTitle')}</CardTitle>
+          <Badge variant={pinActive ? 'emerald' : 'secondary'}>
+            {pinActive ? t('settings.pinStatusActive') : t('settings.pinStatusUnset')}
+          </Badge>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <form onSubmit={handleResetPin} className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="reset-pin-input">{t('settings.newPinLabel')}</Label>
+              <Input
+                id="reset-pin-input"
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={newPinInput}
+                onChange={(e) => {
+                  setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  setPinError(null);
+                }}
+                placeholder={t('settings.newPinPlaceholder')}
+                className="font-mono tracking-widest"
+              />
+            </div>
+
+            {pinError && (
+              <p className="text-xs font-semibold text-light-error">{pinError}</p>
+            )}
+            {pinUpdatedMsg && (
+              <p className="flex items-center gap-1 text-xs font-semibold text-success">
+                <Check className="h-3.5 w-3.5" />
+                <span>{t('settings.pinUpdatedMsg')}</span>
+              </p>
+            )}
+
+            <Button type="submit" className="w-full">
+              <KeyRound className="h-4 w-4" />
+              <span>{t('settings.resetPinBtn')}</span>
+            </Button>
+          </form>
+
+          <Button type="button" variant="outline" className="w-full" onClick={lockApp}>
+            <Lock className="h-4 w-4" />
+            <span>{t('settings.lockNowBtn')}</span>
+          </Button>
+
+          <div className="space-y-2.5 border-t border-light-outline-variant pt-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Fingerprint className="h-4 w-4 text-light-primary" aria-hidden="true" />
+                <span className="text-sm font-semibold text-light-on-surface">
+                  {t('settings.biometricTitle')}
+                </span>
+              </div>
+              <Badge variant={biometricEnabled ? 'emerald' : 'secondary'}>
+                {biometricEnabled ? t('settings.biometricEnabled') : t('settings.biometricDisabled')}
+              </Badge>
+            </div>
+            <p className="text-xs text-light-on-surface-variant">{t('settings.biometricHint')}</p>
+
+            {!isSecureBiometricContext() ? (
+              <p className="rounded-[10px] bg-warning-container px-3 py-2 text-xs font-medium text-on-warning-container">
+                {t('settings.biometricInsecureHint')}
+              </p>
+            ) : !pinActive ? (
+              <p className="text-xs text-light-on-surface-variant">
+                {t('settings.biometricRequirePin')}
+              </p>
+            ) : biometricEnabled ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full"
+                onClick={handleDisableBiometric}
+              >
+                <Fingerprint className="h-4 w-4" />
+                <span>{t('settings.biometricDisableBtn')}</span>
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="secondary"
+                className="w-full"
+                disabled={biometricBusy}
+                onClick={() => void handleEnableBiometric()}
+              >
+                <Fingerprint className="h-4 w-4" />
+                <span>{t('settings.biometricSetupBtn')}</span>
+              </Button>
+            )}
+
+            {biometricError && (
+              <p className="text-xs font-semibold text-light-error">{biometricError}</p>
+            )}
+            {biometricMsg && (
+              <p className="flex items-center gap-1 text-xs font-semibold text-success">
+                <Check className="h-3.5 w-3.5" />
+                <span>{biometricMsg}</span>
+              </p>
+            )}
+          </div>
         </CardContent>
       </Card>
 
