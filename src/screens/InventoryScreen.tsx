@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowUpDown, Package, Pencil, Plus, ScanBarcode, Search } from 'lucide-react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { ProductFormDialog } from '@/components/dialogs/ProductFormDialog';
 import { StockMovementDialog } from '@/components/dialogs/StockMovementDialog';
+import { FAST_SPRING, PulsePop, StaggerItem } from '@/components/motion/MotionPrimitives';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -147,9 +149,11 @@ export function InventoryScreen() {
                 <p className="font-label text-xs text-light-on-surface-variant">
                   {t('inventory.currentStock')}
                 </p>
-                <p className="font-headline text-2xl font-bold tabular-nums text-light-on-surface">
-                  {formatMilliQuantity(currentStock)} {t(`units.${selectedProduct.unit}`)}
-                </p>
+                <PulsePop triggerKey={currentStock}>
+                  <p className="font-headline text-2xl font-bold tabular-nums text-light-on-surface">
+                    {formatMilliQuantity(currentStock)} {t(`units.${selectedProduct.unit}`)}
+                  </p>
+                </PulsePop>
               </div>
               <div className="text-right">
                 <p className="font-label text-xs text-light-on-surface-variant">
@@ -276,7 +280,7 @@ export function InventoryScreen() {
           <button
             type="button"
             onClick={() => openBarcodeScanner('inventory')}
-            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[10px] border border-light-primary bg-light-surface-variant px-2.5 py-2 font-label text-xs font-semibold text-light-primary transition-colors duration-120 hover:opacity-90"
+            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[12px] border border-[#06B6D4]/40 bg-[#06B6D4]/15 px-3 py-2 font-label text-xs font-semibold text-[#A5F3FC] transition-all duration-150 hover:bg-[#06B6D4]/25"
           >
             <ScanBarcode className="h-4 w-4" aria-hidden="true" />
             <span>{t('inventory.scanBarcode')}</span>
@@ -288,7 +292,7 @@ export function InventoryScreen() {
               setEditingProduct(null);
               setProductDialogOpen(true);
             }}
-            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[10px] bg-light-primary px-2.5 py-2 font-label text-xs font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container"
+            className="inline-flex shrink-0 items-center justify-center gap-1 rounded-[12px] bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-3 py-2 font-label text-xs font-semibold text-white shadow-sm shadow-[#6366F1]/25 transition-all duration-150 hover:from-[#5558E6] hover:to-[#7C4DEF]"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>{t('inventory.addProduct')}</span>
@@ -328,13 +332,20 @@ export function InventoryScreen() {
                 type="button"
                 onClick={() => setFilter(chip.id)}
                 className={cn(
-                  'shrink-0 rounded-full px-3 py-1 font-label text-xs font-semibold transition-colors duration-120',
+                  'relative shrink-0 overflow-hidden rounded-full px-3 py-1 font-label text-xs font-semibold transition-colors duration-150 active:scale-95',
                   active
-                    ? 'bg-light-primary text-light-on-primary'
+                    ? 'text-light-on-primary'
                     : 'border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low',
                 )}
               >
-                {chip.label}
+                {active && (
+                  <m.span
+                    layoutId="inventory-filter-chip"
+                    transition={FAST_SPRING}
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]"
+                  />
+                )}
+                <span className="relative z-10">{chip.label}</span>
               </button>
             );
           })}
@@ -375,66 +386,88 @@ export function InventoryScreen() {
           </div>
         </div>
       ) : (
-        <section aria-label="Stock items" className="flex flex-col gap-2">
-          {filteredProducts.map((product) => {
-            const stockMilli = stockMap.get(product.id) ?? 0;
-            const isOut = stockMilli <= 0;
-            const isLow = stockMilli > 0 && stockMilli <= product.low_stock_threshold_milli;
+        <section
+          aria-label="Stock items"
+          className="overflow-hidden rounded-[16px] border border-[#293548] bg-[#182338] shadow-sm"
+        >
+          <div className="hidden border-b border-[#293548] bg-[#131C31] px-4 py-2.5 font-label text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8] md:grid md:grid-cols-[2fr_1fr_auto]">
+            <span>{t('inventory.title')}</span>
+            <span>{t('inventory.sellingPrice')}</span>
+            <span className="text-right">{t('inventory.currentStock')}</span>
+          </div>
 
-            return (
-              <article
-                key={product.id}
-                className="flex items-center justify-between gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3"
-              >
-                <button
-                  type="button"
-                  onClick={() => openProduct(product.id)}
-                  className="flex min-w-0 flex-1 flex-col gap-1 text-left"
-                >
-                  <div className="flex items-center gap-2">
-                    <h2 className="truncate font-title text-base font-semibold text-light-on-surface">
-                      {product.name}
-                    </h2>
-                    {isOut && <Badge variant="destructive">{t('inventory.outOfStock')}</Badge>}
-                    {isLow && <Badge variant="amber">{t('inventory.lowStock')}</Badge>}
-                  </div>
-                  <p className="font-mono text-[11px] font-medium text-light-on-surface-variant tabular-nums">
-                    {product.barcode ? `${product.barcode} · ` : product.sku ? `${product.sku} · ` : ''}
-                    {formatPaiseToINR(product.unit_price_paise, { alwaysShowPaise: true })} /{' '}
-                    {t(`units.${product.unit}`)}
-                  </p>
-                </button>
+          <div className="divide-y divide-[#293548]">
+            {filteredProducts.map((product, index) => {
+              const stockMilli = stockMap.get(product.id) ?? 0;
+              const isOut = stockMilli <= 0;
+              const isLow = stockMilli > 0 && stockMilli <= product.low_stock_threshold_milli;
 
-                <div className="flex shrink-0 items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label={`${t('inventory.adjustStock')} ${product.name}`}
-                    disabled={isOut}
-                    onClick={() => setMovementTarget({ product, type: 'adjustment_out' })}
-                    className="h-8 w-8 rounded-[10px] border border-light-outline-variant bg-light-surface-container-low font-label text-sm font-semibold text-light-on-surface transition-colors disabled:opacity-40"
-                  >
-                    -
-                  </button>
-                  <span
-                    className={cn(
-                      'min-w-12 text-center font-headline text-sm font-semibold tabular-nums',
-                      isOut ? 'text-light-error' : 'text-light-on-surface',
-                    )}
-                  >
-                    {formatMilliQuantity(stockMilli)} {t(`units.${product.unit}`)}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label={`${t('inventory.stockIn')} ${product.name}`}
-                    onClick={() => setMovementTarget({ product, type: 'purchase_in' })}
-                    className="h-8 w-8 rounded-[10px] border border-light-primary bg-light-surface-variant font-label text-sm font-semibold text-light-primary transition-colors hover:opacity-90"
-                  >
-                    +
-                  </button>
-                </div>
-              </article>
-            );
-          })}
+              return (
+                <StaggerItem key={product.id} index={index}>
+                  <article className="flex items-center justify-between gap-3 p-3.5 transition-colors duration-150 hover:bg-[#1E293B] md:grid md:grid-cols-[2fr_1fr_auto] md:px-4">
+                    <button
+                      type="button"
+                      onClick={() => openProduct(product.id)}
+                      className="flex min-w-0 flex-1 flex-col gap-1 text-left"
+                    >
+                      <div className="flex items-center gap-2">
+                        <h2 className="truncate font-title text-base font-semibold text-[#F8FAFC]">
+                          {product.name}
+                        </h2>
+                        {isOut && <Badge variant="destructive">{t('inventory.outOfStock')}</Badge>}
+                        {isLow && <Badge variant="amber">{t('inventory.lowStock')}</Badge>}
+                      </div>
+                      <p className="font-mono text-[11px] font-medium text-[#94A3B8] tabular-nums">
+                        {product.barcode || product.sku || t(`units.${product.unit}`)}
+                        <span className="md:hidden">
+                          {' · '}
+                          {formatPaiseToINR(product.unit_price_paise, { alwaysShowPaise: true })} /{' '}
+                          {t(`units.${product.unit}`)}
+                        </span>
+                      </p>
+                    </button>
+
+                    <div className="hidden font-mono text-sm font-semibold tabular-nums text-[#A5B4FC] md:block">
+                      {formatPaiseToINR(product.unit_price_paise, { alwaysShowPaise: true })} /{' '}
+                      {t(`units.${product.unit}`)}
+                    </div>
+
+                    <div className="flex shrink-0 items-center justify-end gap-2">
+                      <m.button
+                        type="button"
+                        whileTap={{ scale: 0.9 }}
+                        aria-label={`${t('inventory.adjustStock')} ${product.name}`}
+                        disabled={isOut}
+                        onClick={() => setMovementTarget({ product, type: 'adjustment_out' })}
+                        className="h-8 w-8 rounded-[10px] border border-[#293548] bg-[#131C31] font-label text-sm font-semibold text-[#F8FAFC] transition-colors hover:bg-[#24324B] disabled:opacity-40"
+                      >
+                        -
+                      </m.button>
+                      <PulsePop triggerKey={stockMilli}>
+                        <span
+                          className={cn(
+                            'block min-w-14 text-center font-headline text-sm font-semibold tabular-nums',
+                            isOut ? 'text-[#FCA5A5]' : 'text-[#F8FAFC]',
+                          )}
+                        >
+                          {formatMilliQuantity(stockMilli)} {t(`units.${product.unit}`)}
+                        </span>
+                      </PulsePop>
+                      <m.button
+                        type="button"
+                        whileTap={{ scale: 0.9 }}
+                        aria-label={`${t('inventory.stockIn')} ${product.name}`}
+                        onClick={() => setMovementTarget({ product, type: 'purchase_in' })}
+                        className="h-8 w-8 rounded-[10px] border border-[#6366F1]/40 bg-[#6366F1]/20 font-label text-sm font-semibold text-[#C4B5FD] transition-colors hover:bg-[#6366F1]/35"
+                      >
+                        +
+                      </m.button>
+                    </div>
+                  </article>
+                </StaggerItem>
+              );
+            })}
+          </div>
         </section>
       )}
 

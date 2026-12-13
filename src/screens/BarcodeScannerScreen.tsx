@@ -14,8 +14,16 @@ import {
   Search,
   ShoppingCart,
 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { ProductFormDialog } from '@/components/dialogs/ProductFormDialog';
+import {
+  AnimatedBanner,
+  FAST_SPRING,
+  FINTECH_EASE,
+  PulsePop,
+} from '@/components/motion/MotionPrimitives';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { calculateProductStockMilli } from '@/db/calculations';
@@ -432,13 +440,19 @@ export function BarcodeScannerScreen() {
 
             {cameraActive ? (
               <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                <div className="h-28 w-56 rounded-[10px] border-2 border-teal-300/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+                <div className="relative flex h-28 w-56 items-center justify-center overflow-hidden rounded-[10px] border-2 border-teal-300/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.4)]">
+                  <div className="animate-scan-laser h-0.5 w-full bg-gradient-to-r from-transparent via-emerald-300 to-transparent shadow-[0_0_12px_2px_rgba(52,211,153,0.9)]" />
+                </div>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-2 px-4 text-center text-white">
-                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10">
+                <m.div
+                  animate={{ scale: [1, 1.06, 1] }}
+                  transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
+                  className="flex h-11 w-11 items-center justify-center rounded-full bg-white/10"
+                >
                   <ScanBarcode className="h-6 w-6 text-teal-200" aria-hidden="true" />
-                </div>
+                </m.div>
                 <p className="max-w-xs font-body text-xs text-slate-200">
                   {cameraError ?? t('barcode.cameraPrompt')}
                 </p>
@@ -519,28 +533,40 @@ export function BarcodeScannerScreen() {
           </details>
         </section>
 
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-[10px] border border-light-error bg-light-error-container px-3 py-2.5 font-label text-xs font-semibold text-light-on-error-container"
-          >
-            {errorMessage}
-          </div>
-        )}
+        <AnimatePresence>
+          {errorMessage && (
+            <AnimatedBanner
+              key="barcode-error"
+              role="alert"
+              className="rounded-[10px] border border-light-error bg-light-error-container px-3 py-2.5 font-label text-xs font-semibold text-light-on-error-container"
+            >
+              {errorMessage}
+            </AnimatedBanner>
+          )}
 
-        {statusMessage && (
-          <div
-            role="status"
-            className="flex items-center gap-2 rounded-[10px] border border-success bg-success-container px-3 py-2.5 font-label text-xs font-semibold text-on-success-container"
-          >
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{statusMessage}</span>
-          </div>
-        )}
+          {statusMessage && (
+            <AnimatedBanner
+              key="barcode-status"
+              role="status"
+              className="flex items-center gap-2 rounded-[10px] border border-success bg-success-container px-3 py-2.5 font-label text-xs font-semibold text-on-success-container"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>{statusMessage}</span>
+            </AnimatedBanner>
+          )}
+        </AnimatePresence>
 
-        {/* Scanned Result: Existing Product */}
-        {matchedProduct && matchedProduct.deleted_at === null && (
-          <section className="flex flex-col gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4">
+        {/* Scanned Result Card */}
+        <AnimatePresence mode="wait">
+          {matchedProduct && matchedProduct.deleted_at === null ? (
+            <m.section
+              key={matchedProduct.id}
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.97 }}
+              transition={FAST_SPRING}
+              className="flex flex-col gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4 shadow-sm"
+            >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -587,20 +613,25 @@ export function BarcodeScannerScreen() {
                 <p className="font-label text-[11px] text-light-on-surface-variant">
                   {t('inventory.currentStock')}
                 </p>
-                <p
-                  className={cn(
-                    'font-headline text-sm font-bold tabular-nums',
-                    isOut ? 'text-light-error' : isLow ? 'text-warning' : 'text-success',
-                  )}
-                >
-                  {formatMilliQuantity(currentStockMilli)} {t(`units.${matchedProduct.unit}`)}
-                </p>
+                <PulsePop triggerKey={currentStockMilli}>
+                  <p
+                    className={cn(
+                      'font-headline text-sm font-bold tabular-nums',
+                      isOut ? 'text-light-error' : isLow ? 'text-warning' : 'text-success',
+                    )}
+                  >
+                    {formatMilliQuantity(currentStockMilli)} {t(`units.${matchedProduct.unit}`)}
+                  </p>
+                </PulsePop>
               </div>
             </div>
 
             {/* Low-Stock Warning */}
             {(isOut || isLow) && (
-              <div
+              <m.div
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ duration: 0.2, ease: FINTECH_EASE }}
                 className={cn(
                   'flex items-center gap-2 rounded-[10px] px-3 py-2 font-label text-xs font-semibold',
                   isOut
@@ -608,14 +639,14 @@ export function BarcodeScannerScreen() {
                     : 'bg-warning-container text-on-warning-container',
                 )}
               >
-                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <AlertTriangle className="h-4 w-4 shrink-0 animate-pulse" aria-hidden="true" />
                 <span>
                   {isOut ? t('inventory.outOfStock') : t('inventory.lowStock')} (
                   {formatMilliQuantity(currentStockMilli)} /{' '}
                   {formatMilliQuantity(matchedProduct.low_stock_threshold_milli)}{' '}
                   {t(`units.${matchedProduct.unit}`)})
                 </span>
-              </div>
+              </m.div>
             )}
 
             {/* Quantity & Add / Reduce Stock Controls */}
@@ -728,12 +759,16 @@ export function BarcodeScannerScreen() {
               <ScanBarcode className="h-4 w-4" />
               <span>{t('barcode.scanAnother')}</span>
             </Button>
-          </section>
-        )}
-
-        {/* Scanned Result: Unregistered Barcode */}
-        {scannedCode && !matchedProduct && (
-          <section className="flex flex-col gap-3 rounded-[12px] border border-dashed border-light-primary bg-light-surface-container-lowest p-4">
+          </m.section>
+          ) : scannedCode && !matchedProduct ? (
+            <m.section
+              key={`unregistered-${scannedCode}`}
+              initial={{ opacity: 0, y: 12, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={FAST_SPRING}
+              className="flex flex-col gap-3 rounded-[12px] border border-dashed border-light-primary bg-light-surface-container-lowest p-4"
+            >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <div className="flex h-9 w-9 items-center justify-center rounded-full bg-light-surface-variant text-light-primary">
@@ -757,8 +792,9 @@ export function BarcodeScannerScreen() {
               <PackagePlus className="h-4 w-4" />
               <span>{t('barcode.registerProductBtn')}</span>
             </Button>
-          </section>
-        )}
+          </m.section>
+          ) : null}
+        </AnimatePresence>
       </main>
 
       <ProductFormDialog

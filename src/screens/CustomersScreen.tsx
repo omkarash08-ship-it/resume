@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Search, UserPlus, Users } from 'lucide-react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
+import { FAST_SPRING, StaggerItem } from '@/components/motion/MotionPrimitives';
 import { calculateCustomerBalancesMap } from '@/db/calculations';
 import { db } from '@/db/database';
 import { formatPaiseToINR } from '@/lib/money';
@@ -96,7 +98,7 @@ export function CustomersScreen() {
         <button
           type="button"
           onClick={() => setCustomerDialogOpen(true)}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[10px] bg-light-primary px-3 py-2 font-label text-xs font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[12px] bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-3.5 py-2 font-label text-xs font-semibold text-white shadow-sm shadow-[#6366F1]/25 transition-all duration-150 hover:from-[#5558E6] hover:to-[#7C4DEF]"
         >
           <UserPlus className="h-4 w-4" aria-hidden="true" />
           <span>{t('home.addCustomer')}</span>
@@ -129,13 +131,20 @@ export function CustomersScreen() {
                 type="button"
                 onClick={() => setFilter(chip.id)}
                 className={cn(
-                  'shrink-0 rounded-full px-3 py-1 font-label text-xs font-semibold transition-colors duration-120',
+                  'relative shrink-0 overflow-hidden rounded-full px-3 py-1 font-label text-xs font-semibold transition-colors duration-150 active:scale-95',
                   active
-                    ? 'bg-light-primary text-light-on-primary'
+                    ? 'text-light-on-primary'
                     : 'border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface-variant hover:bg-light-surface-container-low',
                 )}
               >
-                {chip.label}
+                {active && (
+                  <m.span
+                    layoutId="customer-filter-chip"
+                    transition={FAST_SPRING}
+                    className="absolute inset-0 rounded-full bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]"
+                  />
+                )}
+                <span className="relative z-10">{chip.label}</span>
               </button>
             );
           })}
@@ -167,71 +176,102 @@ export function CustomersScreen() {
           {t('home.noSearchMatch')}
         </p>
       ) : (
-        <section aria-label="Customer list" className="flex flex-col gap-2">
-          {filteredCustomers.map((customer) => {
-            const balance = balanceMap.get(customer.id) ?? 0;
-            const avatarStyle =
-              balance > 0
-                ? 'bg-light-secondary-container text-light-on-secondary-container'
-                : balance < 0
-                  ? 'bg-success-container text-on-success-container'
-                  : 'bg-light-surface-container text-light-on-surface-variant';
+        <section
+          aria-label="Customer list"
+          className="overflow-hidden rounded-[16px] border border-[#293548] bg-[#182338] shadow-sm"
+        >
+          <div className="hidden border-b border-[#293548] bg-[#131C31] px-4 py-2.5 font-label text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8] md:grid md:grid-cols-[2fr_1.2fr_1fr]">
+            <span>{t('customers.title')}</span>
+            <span>Status</span>
+            <span className="text-right">{t('customer.balanceDue')}</span>
+          </div>
 
-            return (
-              <button
-                key={customer.id}
-                type="button"
-                onClick={() => openCustomer(customer.id)}
-                className="flex w-full items-center justify-between gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3 text-left transition-colors duration-120 hover:bg-light-surface-container-low"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <div
-                    className={cn(
-                      'flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-headline text-sm font-semibold',
-                      avatarStyle,
-                    )}
-                  >
-                    {getInitials(customer.name)}
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="truncate font-title text-base font-semibold text-light-on-surface">
-                      {customer.name}
-                    </h2>
-                    <p className="truncate font-mono text-[11px] font-medium text-light-on-surface-variant">
-                      {customer.phone || t('customer.noPhone')}
-                    </p>
-                  </div>
-                </div>
+          <div className="divide-y divide-[#293548]">
+            {filteredCustomers.map((customer, index) => {
+              const balance = balanceMap.get(customer.id) ?? 0;
+              const avatarStyle =
+                balance > 0
+                  ? 'bg-gradient-to-br from-[#6366F1]/30 to-[#8B5CF6]/30 text-[#DDD6FE] border border-[#8B5CF6]/30'
+                  : balance < 0
+                    ? 'bg-success-container text-on-success-container'
+                    : 'bg-[#131C31] text-[#94A3B8] border border-[#293548]';
 
-                <div className="shrink-0 text-right">
-                  <p
-                    className={cn(
-                      'font-headline text-base font-semibold tabular-nums',
-                      balance > 0
-                        ? 'text-light-error'
-                        : balance < 0
-                          ? 'text-success'
-                          : 'text-light-on-surface-variant',
-                    )}
+              return (
+                <StaggerItem key={customer.id} index={index}>
+                  <button
+                    type="button"
+                    onClick={() => openCustomer(customer.id)}
+                    className="flex w-full items-center justify-between gap-3 p-3.5 text-left transition-colors duration-150 hover:bg-[#1E293B] md:grid md:grid-cols-[2fr_1.2fr_1fr] md:px-4"
                   >
-                    {formatPaiseToINR(Math.abs(balance), { alwaysShowPaise: true })}
-                  </p>
-                  <p
-                    className={cn(
-                      'font-label text-[11px] font-semibold',
-                      balance < 0 ? 'text-success' : 'text-light-on-surface-variant',
-                    )}
-                  >
-                    {balance > 0
-                      ? t('home.dueLabel')
-                      : balance < 0
-                        ? t('home.advanceLabel')
-                        : t('home.settledLabel')}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div
+                        className={cn(
+                          'flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-headline text-sm font-semibold',
+                          avatarStyle,
+                        )}
+                      >
+                        {getInitials(customer.name)}
+                      </div>
+                      <div className="min-w-0">
+                        <h2 className="truncate font-title text-base font-semibold text-[#F8FAFC]">
+                          {customer.name}
+                        </h2>
+                        <p className="truncate font-mono text-[11px] font-medium text-[#94A3B8]">
+                          {customer.phone || t('customer.noPhone')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="hidden md:flex md:items-center">
+                      <span
+                        className={cn(
+                          'inline-flex rounded-full px-2.5 py-0.5 font-label text-[11px] font-semibold',
+                          balance > 0
+                            ? 'bg-light-error-container text-light-on-error-container'
+                            : balance < 0
+                              ? 'bg-success-container text-on-success-container'
+                              : 'bg-[#131C31] text-[#94A3B8]',
+                        )}
+                      >
+                        {balance > 0
+                          ? t('home.dueLabel')
+                          : balance < 0
+                            ? t('home.advanceLabel')
+                            : t('home.settledLabel')}
+                      </span>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <p
+                        className={cn(
+                          'font-headline text-base font-semibold tabular-nums',
+                          balance > 0
+                            ? 'text-[#FCA5A5]'
+                            : balance < 0
+                              ? 'text-[#4ADE80]'
+                              : 'text-[#94A3B8]',
+                        )}
+                      >
+                        {formatPaiseToINR(Math.abs(balance), { alwaysShowPaise: true })}
+                      </p>
+                      <p
+                        className={cn(
+                          'font-label text-[11px] font-semibold md:hidden',
+                          balance < 0 ? 'text-[#4ADE80]' : 'text-[#94A3B8]',
+                        )}
+                      >
+                        {balance > 0
+                          ? t('home.dueLabel')
+                          : balance < 0
+                            ? t('home.advanceLabel')
+                            : t('home.settledLabel')}
+                      </p>
+                    </div>
+                  </button>
+                </StaggerItem>
+              );
+            })}
+          </div>
         </section>
       )}
 

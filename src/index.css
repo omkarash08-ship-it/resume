@@ -1,85 +1,86 @@
 @import "tailwindcss";
 
 @theme {
-  --color-success: #15803D;
-  --color-on-success: #FFFFFF;
-  --color-success-container: #DCFCE7;
-  --color-on-success-container: #14532D;
-  --color-warning: #B45309;
-  --color-on-warning: #FFFFFF;
-  --color-warning-container: #FEF3C7;
-  --color-on-warning-container: #78350F;
+  --color-success: #22C55E;
+  --color-on-success: #052E16;
+  --color-success-container: rgba(34, 197, 94, 0.16);
+  --color-on-success-container: #86EFAC;
+  --color-warning: #F59E0B;
+  --color-on-warning: #451A03;
+  --color-warning-container: rgba(245, 158, 11, 0.16);
+  --color-on-warning-container: #FDE68A;
 
-  --color-light-primary: #005C55;
+  --color-light-primary: #6366F1;
   --color-light-on-primary: #FFFFFF;
-  --color-light-primary-container: #0F766E;
-  --color-light-on-primary-container: #FFFFFF;
-  --color-light-secondary: #466460;
+  --color-light-primary-container: #4F46E5;
+  --color-light-on-primary-container: #EEF2FF;
+  --color-light-secondary: #8B5CF6;
   --color-light-on-secondary: #FFFFFF;
-  --color-light-secondary-container: #C5E6E1;
-  --color-light-on-secondary-container: #173532;
-  --color-light-tertiary: #7F4025;
+  --color-light-secondary-container: rgba(139, 92, 246, 0.18);
+  --color-light-on-secondary-container: #DDD6FE;
+  --color-light-tertiary: #06B6D4;
   --color-light-on-tertiary: #FFFFFF;
-  --color-light-tertiary-container: #9C573A;
-  --color-light-on-tertiary-container: #FFE5DB;
-  --color-light-error: #BA1A1A;
+  --color-light-tertiary-container: rgba(6, 182, 212, 0.16);
+  --color-light-on-tertiary-container: #A5F3FC;
+  --color-light-error: #EF4444;
   --color-light-on-error: #FFFFFF;
-  --color-light-error-container: #FFDAD6;
-  --color-light-on-error-container: #93000A;
+  --color-light-error-container: rgba(239, 68, 68, 0.16);
+  --color-light-on-error-container: #FCA5A5;
 
-  --color-light-background: #F7FAF8;
-  --color-light-on-background: #181C1C;
-  --color-light-surface: #F7FAF8;
-  --color-light-surface-dim: #D7DBD9;
-  --color-light-surface-bright: #F7FAF8;
-  --color-light-surface-container-lowest: #FFFFFF;
-  --color-light-surface-container-low: #F1F4F3;
-  --color-light-surface-container: #EBEFED;
-  --color-light-surface-container-high: #E5E9E7;
-  --color-light-surface-container-highest: #E0E3E1;
-  --color-light-on-surface: #181C1C;
-  --color-light-surface-variant: #D9E5E2;
-  --color-light-on-surface-variant: #3E4947;
-  --color-light-outline: #6E7977;
-  --color-light-outline-variant: #BDC9C6;
-  --color-light-inverse-surface: #2D3130;
-  --color-light-inverse-on-surface: #EEF1F0;
-  --color-light-inverse-primary: #80D5CB;
+  --color-light-background: #0B1020;
+  --color-light-on-background: #F8FAFC;
+  --color-light-surface: #0B1020;
+  --color-light-surface-dim: #070B17;
+  --color-light-surface-bright: #111827;
+  --color-light-surface-container-lowest: #182338;
+  --color-light-surface-container-low: #131C31;
+  --color-light-surface-container: #1E293B;
+  --color-light-surface-container-high: #24324B;
+  --color-light-surface-container-highest: #2D3D59;
+  --color-light-on-surface: #F8FAFC;
+  --color-light-surface-variant: rgba(99, 102, 241, 0.16);
+  --color-light-on-surface-variant: #94A3B8;
+  --color-light-outline: #475569;
+  --color-light-outline-variant: #293548;
+  --color-light-inverse-surface: #F8FAFC;
+  --color-light-inverse-on-surface: #0B1020;
+  --color-light-inverse-primary: #818CF8;
 
-  --font-display: "Mulish", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
-  --font-headline: "Mulish", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
-  --font-title: "Instrument Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
-  --font-body: "Instrument Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
-  --font-label: "Instrument Sans", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-display: "Poppins", "Inter", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-headline: "Poppins", "Inter", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-title: "Poppins", "Inter", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-body: "Inter", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
+  --font-label: "Inter", "Noto Sans", "Noto Sans Devanagari", "Noto Sans Kannada", sans-serif;
   --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --radius-sm: 6px;
-  --radius-DEFAULT: 10px;
-  --radius-md: 12px;
+  --radius-sm: 8px;
+  --radius-DEFAULT: 12px;
+  --radius-md: 14px;
   --radius-lg: 16px;
-  --radius-xl: 24px;
+  --radius-xl: 20px;
 }
 
 @layer base {
   :root {
-    --background: 140 23% 98%;
-    --foreground: 180 8% 10%;
-    --card: 0 0% 100%;
-    --card-foreground: 180 8% 10%;
-    --primary: 175 100% 18%;
+    color-scheme: dark;
+    --background: 226 49% 8%;
+    --foreground: 210 40% 98%;
+    --card: 219 40% 16%;
+    --card-foreground: 210 40% 98%;
+    --primary: 239 84% 67%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 156 14% 95%;
-    --secondary-foreground: 173 39% 15%;
-    --muted: 156 14% 95%;
-    --muted-foreground: 170 8% 26%;
-    --accent: 165 21% 87%;
-    --accent-foreground: 175 100% 18%;
-    --destructive: 0 75% 42%;
+    --secondary: 258 90% 66%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 189 94% 43%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
-    --border: 165 11% 77%;
-    --input: 165 11% 77%;
-    --ring: 175 100% 18%;
-    --radius: 0.625rem;
+    --border: 217 30% 22%;
+    --input: 217 30% 22%;
+    --ring: 239 84% 67%;
+    --radius: 0.75rem;
   }
 
   * {
@@ -90,9 +91,14 @@
   html,
   body {
     font-family: var(--font-body);
-    background-color: var(--color-light-surface);
-    color: var(--color-light-on-surface);
+    background-color: #0B1020;
+    color: #F8FAFC;
     overscroll-behavior-y: contain;
+  }
+
+  select option {
+    background-color: #182338;
+    color: #F8FAFC;
   }
 }
 
@@ -102,4 +108,86 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@keyframes scan-laser {
+  0%,
+  100% {
+    transform: translateY(-42px);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translateY(42px);
+    opacity: 1;
+  }
+}
+
+@keyframes overlay-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dropdown-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes progress-sweep {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.animate-scan-laser {
+  animation: scan-laser 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-overlay-in[data-state='open'] {
+  animation: overlay-fade-in 160ms ease-out forwards;
+}
+
+.animate-dialog-in[data-state='open'] {
+  animation: dialog-pop-in 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-dropdown-in[data-state='open'] {
+  animation: dropdown-pop-in 150ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-progress-sweep {
+  animation: progress-sweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scan-laser,
+  .animate-overlay-in[data-state='open'],
+  .animate-dialog-in[data-state='open'],
+  .animate-dropdown-in[data-state='open'],
+  .animate-progress-sweep {
+    animation: none !important;
+  }
 }

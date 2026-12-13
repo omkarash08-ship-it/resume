@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowDown, ArrowLeft, ArrowUp, Package, Plus, ScanBarcode, Trash2, UserPlus } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
+import { FINTECH_EASE } from '@/components/motion/MotionPrimitives';
 import { calculateCustomerBalancesMap } from '@/db/calculations';
 import { db } from '@/db/database';
 import { recordCreditSale, recordPayment } from '@/db/repository';
@@ -335,25 +338,27 @@ export function AddTransactionScreen() {
           {!(direction === 'credit_sale' && lines.length > 0) && (
             <div className="flex flex-wrap items-center gap-2">
               {[500, 1000, 5000].map((amt) => (
-                <button
+                <m.button
                   key={amt}
                   type="button"
+                  whileTap={{ scale: 0.94 }}
                   onClick={() => handleQuickAddAmount(amt)}
-                  className="rounded-full border border-light-outline-variant bg-light-surface-container-low px-3 py-1 font-mono text-[11px] font-medium text-light-on-surface transition-colors hover:bg-light-surface-variant"
+                  className="rounded-full border border-light-outline-variant bg-light-surface-container-low px-3 py-1 font-mono text-[11px] font-medium text-light-on-surface transition-all duration-150 hover:bg-light-surface-variant"
                 >
                   +₹{amt.toLocaleString('en-IN')}
-                </button>
+                </m.button>
               ))}
               {direction === 'payment' && selectedBalancePaise > 0 && (
-                <button
+                <m.button
                   type="button"
+                  whileTap={{ scale: 0.95 }}
                   onClick={() => setAmountInput(paiseToInputString(selectedBalancePaise))}
-                  className="rounded-full border border-light-primary bg-light-surface-variant px-3 py-1 font-label text-[11px] font-semibold text-light-primary"
+                  className="rounded-full border border-light-primary bg-light-surface-variant px-3 py-1 font-label text-[11px] font-semibold text-light-primary transition-all duration-150"
                 >
                   {t('forms.useFullBalance', {
                     amount: formatPaiseToINR(selectedBalancePaise, { alwaysShowPaise: true }),
                   })}
-                </button>
+                </m.button>
               )}
             </div>
           )}
@@ -460,11 +465,16 @@ export function AddTransactionScreen() {
 
             {lines.length > 0 && (
               <div className="flex flex-col gap-2 border-t border-light-outline-variant pt-2">
-                {lines.map((line) => (
-                  <div
-                    key={line.key}
-                    className="flex flex-col gap-2 rounded-[10px] bg-light-surface-container-low p-2.5"
-                  >
+                <AnimatePresence initial={false}>
+                  {lines.map((line) => (
+                    <m.div
+                      key={line.key}
+                      initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.96, height: 0 }}
+                      transition={{ duration: 0.16, ease: FINTECH_EASE }}
+                      className="flex flex-col gap-2 rounded-[10px] bg-light-surface-container-low p-2.5"
+                    >
                     <div className="flex items-center gap-2">
                       <select
                         value={line.productId}
@@ -528,8 +538,9 @@ export function AddTransactionScreen() {
                         />
                       </label>
                     </div>
-                  </div>
+                  </m.div>
                 ))}
+                </AnimatePresence>
               </div>
             )}
           </section>
@@ -580,20 +591,29 @@ export function AddTransactionScreen() {
           </label>
         </section>
 
-        {error && (
-          <div className="rounded-[10px] border border-light-error bg-light-error-container px-3 py-2 font-label text-xs font-semibold text-light-on-error-container">
-            {error}
-          </div>
-        )}
+        <AnimatePresence>
+          {error && (
+            <m.div
+              key="add-tx-error"
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.15, ease: FINTECH_EASE }}
+              className="rounded-[10px] border border-light-error bg-light-error-container px-3 py-2 font-label text-xs font-semibold text-light-on-error-container"
+            >
+              {error}
+            </m.div>
+          )}
+        </AnimatePresence>
       </main>
 
       {/* Sticky Bottom Save Bar */}
-      <footer className="safe-bottom fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md border-t border-light-outline-variant bg-light-surface-container-lowest px-4 py-3">
+      <footer className="safe-bottom sticky bottom-0 z-30 border-t border-[#293548] bg-[#111827]/95 px-4 py-3 backdrop-blur-md">
         <button
           type="button"
           disabled={submitting || customers.length === 0}
           onClick={() => void handleSubmit()}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-light-primary px-4 py-3 font-label text-sm font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 py-3 font-label text-sm font-semibold text-white shadow-sm shadow-[#6366F1]/25 transition-all duration-150 hover:from-[#5558E6] hover:to-[#7C4DEF] disabled:opacity-50"
         >
           <span>
             {submitting

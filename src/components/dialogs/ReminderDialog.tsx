@@ -148,7 +148,7 @@ export function ReminderDialog({
 
         <div className="space-y-4">
           {balancePaise <= 0 && (
-            <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+            <div className="rounded-xl border border-[#293548] bg-[#131C31] px-3 py-2 text-xs text-[#94A3B8]">
               {t('reminder.noDueWarning')}
             </div>
           )}
@@ -178,7 +178,7 @@ export function ReminderDialog({
           </div>
 
           {feedback && (
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-on-success-container">
               <Check className="h-3.5 w-3.5" />
               <span>{feedback}</span>
             </div>
@@ -208,17 +208,17 @@ export function ReminderDialog({
           )}
 
           {recentReminders.length > 0 && (
-            <div className="space-y-1.5 border-t border-slate-100 pt-3">
-              <p className="text-xs font-semibold text-slate-600">
+            <div className="space-y-1.5 border-t border-[#293548] pt-3">
+              <p className="text-xs font-semibold text-[#94A3B8]">
                 {t('reminder.recentReminders')}
               </p>
               <div className="max-h-28 space-y-1.5 overflow-y-auto">
                 {recentReminders.slice(0, 3).map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-xl bg-slate-50 px-2.5 py-2 text-[11px] text-slate-600"
+                    className="rounded-xl border border-[#293548] bg-[#131C31] px-2.5 py-2 text-[11px] text-[#94A3B8]"
                   >
-                    <div className="flex items-center justify-between font-semibold text-slate-700">
+                    <div className="flex items-center justify-between font-semibold text-[#F8FAFC]">
                       <span>{r.channel.toUpperCase()} · {r.locale.toUpperCase()}</span>
                       <span>{new Date(r.created_at).toLocaleDateString()}</span>
                     </div>

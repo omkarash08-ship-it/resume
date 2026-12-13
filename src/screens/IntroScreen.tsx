@@ -12,7 +12,10 @@ import {
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
+import { AnimatedBanner, FINTECH_EASE } from '@/components/motion/MotionPrimitives';
 import type { SupportedLocale } from '@/db/schemas';
 import { changeAppLanguage } from '@/i18n';
 import {
@@ -263,17 +266,24 @@ export function IntroScreen() {
             </div>
           </section>
 
-          <button
+          <m.button
             type="button"
+            whileTap={{ scale: 0.97 }}
             onClick={() => setStep('pin')}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-light-primary px-4 py-3.5 font-label text-sm font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-light-primary px-4 py-3.5 font-label text-sm font-semibold text-light-on-primary shadow-xs transition-all duration-150 hover:bg-light-primary-container hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
           >
             <span>{t('intro.next')}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </button>
+          </m.button>
         </main>
       ) : (
-        <main className="flex flex-1 flex-col justify-center gap-6">
+        <m.main
+          key="intro-pin-step"
+          initial={{ opacity: 0, x: 14 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.2, ease: FINTECH_EASE }}
+          className="flex flex-1 flex-col justify-center gap-6"
+        >
           <div>
             <button
               type="button"
@@ -357,14 +367,17 @@ export function IntroScreen() {
                 </label>
               )}
 
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-[10px] bg-light-error-container px-3 py-2 font-label text-xs font-semibold text-light-on-error-container"
-                >
-                  {error}
-                </div>
-              )}
+              <AnimatePresence>
+                {error && (
+                  <AnimatedBanner
+                    key="intro-pin-error"
+                    role="alert"
+                    className="rounded-[10px] bg-light-error-container px-3 py-2 font-label text-xs font-semibold text-light-on-error-container"
+                  >
+                    {error}
+                  </AnimatedBanner>
+                )}
+              </AnimatePresence>
 
               <button
                 type="submit"
@@ -411,7 +424,7 @@ export function IntroScreen() {
               </div>
             )}
           </section>
-        </main>
+        </m.main>
       )}
 
       <footer className="flex items-center justify-center gap-1.5 border-t border-light-outline-variant pt-3 text-light-on-surface-variant">

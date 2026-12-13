@@ -1,7 +1,10 @@
 import { type FormEvent, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Globe, Mail } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Globe, Loader2, Mail } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { sendPasswordReset } from '@/auth/authService';
+import { AnimatedBanner, FAST_SPRING } from '@/components/motion/MotionPrimitives';
 import type { SupportedLocale } from '@/db/schemas';
 import { changeAppLanguage } from '@/i18n';
 import { useAppStore } from '@/store/appStore';
@@ -99,33 +102,42 @@ export function ForgotPasswordScreen() {
         </section>
 
         {sent ? (
-          <div className="flex flex-col gap-4 rounded-[16px] border border-light-success/40 bg-light-success-container p-4 text-sm text-light-on-surface">
+          <m.div
+            initial={{ opacity: 0, scale: 0.96, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={FAST_SPRING}
+            className="flex flex-col gap-4 rounded-[16px] border border-light-success/40 bg-light-success-container p-4 text-sm text-light-on-surface"
+          >
             <div className="flex items-start gap-2.5">
               <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-light-success" aria-hidden="true" />
               <p className="font-medium">{t('auth.resetSentMsg')}</p>
             </div>
-            <button
+            <m.button
               type="button"
+              whileTap={{ scale: 0.98 }}
               onClick={() => setAuthView('login')}
               className="h-11 w-full rounded-[10px] bg-light-primary font-body text-sm font-semibold text-light-on-primary"
             >
               {t('auth.signInCta')}
-            </button>
-          </div>
+            </m.button>
+          </m.div>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="flex flex-col gap-4 rounded-[16px] border border-light-outline-variant bg-light-surface-container-lowest p-4"
+            className="flex flex-col gap-4 rounded-[16px] border border-light-outline-variant bg-light-surface-container-lowest p-4 shadow-xs"
             noValidate
           >
-            {errorMsg ? (
-              <div
-                role="alert"
-                className="rounded-[10px] border border-light-error/40 bg-light-error-container px-3 py-2 text-xs font-medium text-light-error"
-              >
-                {errorMsg}
-              </div>
-            ) : null}
+            <AnimatePresence>
+              {errorMsg ? (
+                <AnimatedBanner
+                  key="forgot-error"
+                  role="alert"
+                  className="rounded-[10px] border border-light-error/40 bg-light-error-container px-3 py-2 text-xs font-medium text-light-error"
+                >
+                  {errorMsg}
+                </AnimatedBanner>
+              ) : null}
+            </AnimatePresence>
 
             <div className="flex flex-col gap-1.5">
               <label
@@ -151,13 +163,15 @@ export function ForgotPasswordScreen() {
               </div>
             </div>
 
-            <button
+            <m.button
               type="submit"
+              whileTap={{ scale: 0.98 }}
               disabled={submitting}
-              className="h-12 w-full rounded-[12px] bg-light-primary font-body text-sm font-semibold text-light-on-primary transition-colors duration-120 hover:opacity-95 disabled:opacity-60"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-light-primary font-body text-sm font-semibold text-light-on-primary shadow-xs transition-all duration-150 hover:opacity-95 disabled:opacity-60"
             >
-              {submitting ? t('auth.sendingReset') : t('auth.sendResetBtn')}
-            </button>
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{submitting ? t('auth.sendingReset') : t('auth.sendResetBtn')}</span>
+            </m.button>
           </form>
         )}
       </main>

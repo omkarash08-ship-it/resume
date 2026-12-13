@@ -13,7 +13,16 @@ import {
   Share2,
   Trash2,
 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
+import {
+  AnimatedBanner,
+  AnimatedNumber,
+  FAST_SPRING,
+  FINTECH_EASE,
+  StaggerItem,
+} from '@/components/motion/MotionPrimitives';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { db } from '@/db/database';
@@ -467,26 +476,44 @@ export function BillingScreen() {
               </div>
 
               {activeInvoice.stock_deducted && (
-                <div className="flex items-center gap-2 rounded-[10px] bg-success-container px-3 py-2 font-label text-xs font-semibold text-on-success-container">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <m.div
+                  initial={{ opacity: 0, scale: 0.95, y: 4 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={FAST_SPRING}
+                  className="flex items-center gap-2 rounded-[10px] bg-success-container px-3 py-2 font-label text-xs font-semibold text-on-success-container"
+                >
+                  <m.span
+                    initial={{ scale: 0.5, rotate: -15 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={FAST_SPRING}
+                  >
+                    <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  </m.span>
                   <span>{t('billing.stockDeductedNote')}</span>
-                </div>
+                </m.div>
               )}
             </section>
 
             {/* QR Code Display Card */}
-            <section className="flex flex-col items-center gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4 text-center">
+            <section className="flex flex-col items-center gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4 text-center shadow-xs">
               <div className="flex items-center gap-1.5 font-headline text-base font-bold text-light-on-surface">
                 <QrCode className="h-4 w-4 text-light-primary" aria-hidden="true" />
                 <span>{t('billing.qrSectionTitle')}</span>
               </div>
 
               {qrDataUrl && (
-                <img
-                  src={qrDataUrl}
-                  alt={`QR Code for ${activeInvoice.invoice_number}`}
-                  className="h-52 w-52 rounded-[12px] border border-light-outline-variant bg-white p-2"
-                />
+                <m.div
+                  initial={{ opacity: 0, scale: 0.88 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={FAST_SPRING}
+                  className="rounded-[14px] border border-light-primary/25 bg-white p-2 shadow-sm"
+                >
+                  <img
+                    src={qrDataUrl}
+                    alt={`QR Code for ${activeInvoice.invoice_number}`}
+                    className="h-52 w-52 rounded-[10px]"
+                  />
+                </m.div>
               )}
 
               <div className="space-y-0.5 text-xs">
@@ -654,22 +681,37 @@ export function BillingScreen() {
               </div>
             </section>
 
-            {feedbackMsg && (
-              <div className="rounded-[10px] bg-success-container px-3 py-2 text-xs font-semibold text-on-success-container">
-                {feedbackMsg}
-              </div>
-            )}
-            {errorMsg && (
-              <div className="rounded-[10px] bg-light-error-container px-3 py-2 text-xs font-semibold text-light-on-error-container">
-                {errorMsg}
-              </div>
-            )}
+            <AnimatePresence>
+              {feedbackMsg && (
+                <AnimatedBanner
+                  key="billing-feedback"
+                  role="status"
+                  className="flex items-center gap-2 rounded-[10px] bg-success-container px-3 py-2 text-xs font-semibold text-on-success-container"
+                >
+                  <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>{feedbackMsg}</span>
+                </AnimatedBanner>
+              )}
+              {errorMsg && (
+                <AnimatedBanner
+                  key="billing-error"
+                  role="alert"
+                  className="rounded-[10px] bg-light-error-container px-3 py-2 text-xs font-semibold text-light-on-error-container"
+                >
+                  {errorMsg}
+                </AnimatedBanner>
+              )}
+            </AnimatePresence>
 
             {/* Invoice Actions */}
             <div className="grid grid-cols-2 gap-2">
               <Button
                 type="button"
-                onClick={() => downloadInvoicePdf(activeInvoice, activeInvoiceItems)}
+                onClick={() => {
+                  downloadInvoicePdf(activeInvoice, activeInvoiceItems);
+                  setFeedbackMsg(`${activeInvoice.invoice_number}.pdf`);
+                  setTimeout(() => setFeedbackMsg(null), 2200);
+                }}
               >
                 <FileText className="h-4 w-4" />
                 <span>{t('billing.downloadPdf')}</span>
@@ -693,42 +735,43 @@ export function BillingScreen() {
                 {t('billing.emptyInvoices')}
               </div>
             ) : (
-              invoices.map((inv) => (
-                <button
-                  key={inv.id}
-                  type="button"
-                  onClick={() => setBillingDraft({ activeInvoiceId: inv.id })}
-                  className="flex w-full items-center justify-between gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3.5 text-left hover:bg-light-surface-container-low"
-                >
-                  <div className="min-w-0">
-                    <p className="font-mono text-xs font-semibold text-light-primary">
-                      {inv.invoice_number}
-                    </p>
-                    <p className="truncate font-title text-sm font-semibold text-light-on-surface">
-                      {inv.customer_name || t('billing.noneWalkIn')}
-                    </p>
-                    <p className="font-body text-[11px] text-light-on-surface-variant">
-                      {new Date(inv.created_at).toLocaleString()}
-                    </p>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className="font-headline text-base font-bold tabular-nums text-light-on-surface">
-                      {formatPaiseToINR(inv.final_amount_paise, { alwaysShowPaise: true })}
-                    </p>
-                    <Badge
-                      variant={
-                        inv.payment_status === 'pending'
-                          ? 'amber'
-                          : inv.payment_status === 'credit_ledger'
-                            ? 'default'
-                            : 'emerald'
-                      }
-                      className="mt-1"
-                    >
-                      {t(`billing.status.${inv.payment_status}`)}
-                    </Badge>
-                  </div>
-                </button>
+              invoices.map((inv, index) => (
+                <StaggerItem key={inv.id} index={index}>
+                  <button
+                    type="button"
+                    onClick={() => setBillingDraft({ activeInvoiceId: inv.id })}
+                    className="flex w-full items-center justify-between gap-3 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3.5 text-left transition-all duration-150 hover:-translate-y-[1px] hover:bg-light-surface-container-low hover:shadow-sm active:scale-[0.985]"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-mono text-xs font-semibold text-light-primary">
+                        {inv.invoice_number}
+                      </p>
+                      <p className="truncate font-title text-sm font-semibold text-light-on-surface">
+                        {inv.customer_name || t('billing.noneWalkIn')}
+                      </p>
+                      <p className="font-body text-[11px] text-light-on-surface-variant">
+                        {new Date(inv.created_at).toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="font-headline text-base font-bold tabular-nums text-light-on-surface">
+                        {formatPaiseToINR(inv.final_amount_paise, { alwaysShowPaise: true })}
+                      </p>
+                      <Badge
+                        variant={
+                          inv.payment_status === 'pending'
+                            ? 'amber'
+                            : inv.payment_status === 'credit_ledger'
+                              ? 'default'
+                              : 'emerald'
+                        }
+                        className="mt-1"
+                      >
+                        {t(`billing.status.${inv.payment_status}`)}
+                      </Badge>
+                    </div>
+                  </button>
+                </StaggerItem>
               ))
             )}
           </div>
@@ -827,11 +870,16 @@ export function BillingScreen() {
               </div>
             ) : (
               <section className="flex flex-col gap-2.5">
-                {computedLines.map(({ line, product, breakdown }) => (
-                  <div
-                    key={line.key}
-                    className="flex flex-col gap-2.5 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3.5"
-                  >
+                <AnimatePresence initial={false}>
+                  {computedLines.map(({ line, product, breakdown }) => (
+                    <m.div
+                      key={line.key}
+                      initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.96, height: 0 }}
+                      transition={{ duration: 0.18, ease: FINTECH_EASE }}
+                      className="flex flex-col gap-2.5 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-3.5 shadow-xs"
+                    >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="truncate font-title text-sm font-bold text-light-on-surface">
@@ -986,8 +1034,9 @@ export function BillingScreen() {
                         </strong>
                       </span>
                     </div>
-                  </div>
+                  </m.div>
                 ))}
+                </AnimatePresence>
               </section>
             )}
 
@@ -1033,9 +1082,10 @@ export function BillingScreen() {
                 </div>
                 <div className="flex justify-between border-t border-light-outline-variant pt-2 font-headline text-base font-bold text-light-primary">
                   <span>{t('billing.finalPayable')}</span>
-                  <span className="tabular-nums">
-                    {formatPaiseToINR(invoiceTotals.finalAmountPaise, { alwaysShowPaise: true })}
-                  </span>
+                  <AnimatedNumber
+                    value={invoiceTotals.finalAmountPaise}
+                    format={(val) => formatPaiseToINR(val, { alwaysShowPaise: true })}
+                  />
                 </div>
 
                 {!settings?.upi_id?.trim() && (

@@ -5,14 +5,18 @@ import {
   ArrowDown,
   ArrowUp,
   Bell,
+  ChevronDown,
   Pencil,
   RotateCcw,
 } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { BackButton } from '@/components/BackButton';
 import { CustomerFormDialog } from '@/components/dialogs/CustomerFormDialog';
 import { ReminderDialog } from '@/components/dialogs/ReminderDialog';
 import { ReverseEntryDialog } from '@/components/dialogs/ReverseEntryDialog';
+import { AnimatedNumber, FINTECH_EASE, StaggerItem } from '@/components/motion/MotionPrimitives';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -39,6 +43,7 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
   const [reminderOpen, setReminderOpen] = useState(false);
   const [entryToReverse, setEntryToReverse] = useState<LedgerEntry | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [collapsedEntries, setCollapsedEntries] = useState<Record<string, boolean>>({});
 
   const customer = useLiveQuery(() => db.customers.get(customerId), [customerId]);
 
@@ -173,7 +178,10 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
                     : 'text-light-on-surface'
               }`}
             >
-              {formatPaiseToINR(Math.abs(summary.balancePaise), { alwaysShowPaise: true })}
+              <AnimatedNumber
+                value={Math.abs(summary.balancePaise)}
+                format={(val) => formatPaiseToINR(val, { alwaysShowPaise: true })}
+              />
             </p>
             <div className="mt-2 grid grid-cols-2 gap-2 border-t border-light-outline-variant pt-2 text-xs">
               <div>
@@ -181,7 +189,10 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
                   {t('customer.totalCreditSales')}:{' '}
                 </span>
                 <span className="font-semibold tabular-nums text-light-on-surface">
-                  {formatPaiseToINR(summary.totalCreditSalesPaise)}
+                  <AnimatedNumber
+                    value={summary.totalCreditSalesPaise}
+                    format={(val) => formatPaiseToINR(val)}
+                  />
                 </span>
               </div>
               <div className="text-right">
@@ -189,7 +200,10 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
                   {t('customer.totalPayments')}:{' '}
                 </span>
                 <span className="font-semibold tabular-nums text-success">
-                  {formatPaiseToINR(summary.totalPaymentsPaise)}
+                  <AnimatedNumber
+                    value={summary.totalPaymentsPaise}
+                    format={(val) => formatPaiseToINR(val)}
+                  />
                 </span>
               </div>
             </div>
@@ -244,89 +258,121 @@ export function CustomerDetailScreen({ customerId }: CustomerDetailScreenProps) 
             </CardContent>
           </Card>
         ) : (
-          entries.map((entry) => {
+          entries.map((entry, index) => {
             const isReversed = summary.reversedEntryIds.has(entry.id);
             const isReversal = entry.entry_type === 'reversal';
             const linkedItems = itemsByEntry.get(entry.id) ?? [];
+            const isExpanded = !collapsedEntries[entry.id];
 
             return (
-              <Card key={entry.id} className={isReversed ? 'opacity-70' : ''}>
-                <CardContent className="space-y-2 p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          variant={
-                            entry.entry_type === 'credit_sale'
-                              ? 'destructive'
-                              : entry.entry_type === 'payment'
-                                ? 'emerald'
-                                : 'secondary'
-                          }
-                        >
-                          {t(`entryTypes.${entry.entry_type}`)}
-                        </Badge>
-                        {entry.payment_method && (
-                          <Badge variant="outline">
-                            {t(`paymentMethods.${entry.payment_method}`)}
+              <StaggerItem key={entry.id} index={index}>
+                <Card className={isReversed ? 'opacity-70' : ''}>
+                  <CardContent className="space-y-2 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant={
+                              entry.entry_type === 'credit_sale'
+                                ? 'destructive'
+                                : entry.entry_type === 'payment'
+                                  ? 'emerald'
+                                  : 'secondary'
+                            }
+                          >
+                            {t(`entryTypes.${entry.entry_type}`)}
                           </Badge>
-                        )}
-                        {isReversed && (
-                          <Badge variant="destructive">{t('customer.reversedBadge')}</Badge>
+                          {entry.payment_method && (
+                            <Badge variant="outline">
+                              {t(`paymentMethods.${entry.payment_method}`)}
+                            </Badge>
+                          )}
+                          {isReversed && (
+                            <Badge variant="destructive">{t('customer.reversedBadge')}</Badge>
+                          )}
+                        </div>
+                        <p className="mt-1 font-mono text-[11px] text-light-on-surface-variant">
+                          {new Date(entry.created_at).toLocaleString()}
+                        </p>
+                      </div>
+
+                      <div className="text-right">
+                        <p
+                          className={`font-headline text-sm font-bold tabular-nums ${
+                            entry.direction === 'debit' ? 'text-light-error' : 'text-success'
+                          } ${isReversed ? 'line-through' : ''}`}
+                        >
+                          {entry.direction === 'debit' ? '-' : '+'}
+                          {formatPaiseToINR(entry.amount_paise, { alwaysShowPaise: true })}
+                        </p>
+                        {!isReversal && !isReversed && (
+                          <button
+                            type="button"
+                            onClick={() => setEntryToReverse(entry)}
+                            className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-light-on-surface-variant transition-colors hover:text-light-error"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            <span>{t('customer.reverseAction')}</span>
+                          </button>
                         )}
                       </div>
-                      <p className="mt-1 font-mono text-[11px] text-light-on-surface-variant">
-                        {new Date(entry.created_at).toLocaleString()}
-                      </p>
                     </div>
 
-                    <div className="text-right">
-                      <p
-                        className={`font-headline text-sm font-bold tabular-nums ${
-                          entry.direction === 'debit' ? 'text-light-error' : 'text-success'
-                        } ${isReversed ? 'line-through' : ''}`}
-                      >
-                        {entry.direction === 'debit' ? '-' : '+'}
-                        {formatPaiseToINR(entry.amount_paise, { alwaysShowPaise: true })}
-                      </p>
-                      {!isReversal && !isReversed && (
+                    {linkedItems.length > 0 && (
+                      <div className="space-y-1">
                         <button
                           type="button"
-                          onClick={() => setEntryToReverse(entry)}
-                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-light-on-surface-variant hover:text-light-error"
+                          onClick={() =>
+                            setCollapsedEntries((prev) => ({ ...prev, [entry.id]: isExpanded }))
+                          }
+                          className="flex items-center gap-1 text-[11px] font-semibold text-light-primary"
                         >
-                          <RotateCcw className="h-3 w-3" />
-                          <span>{t('customer.reverseAction')}</span>
+                          <ChevronDown
+                            className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                              isExpanded ? 'rotate-0' : '-rotate-90'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>{linkedItems.length} item(s)</span>
                         </button>
-                      )}
-                    </div>
-                  </div>
+                        <AnimatePresence initial={false}>
+                          {isExpanded && (
+                            <m.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.18, ease: FINTECH_EASE }}
+                              className="overflow-hidden"
+                            >
+                              <div className="space-y-1 rounded-[10px] bg-light-surface-container-low p-2 text-xs text-light-on-surface-variant">
+                                {linkedItems.map((item) => {
+                                  const prod = productMap.get(item.product_id);
+                                  return (
+                                    <div key={item.id} className="flex items-center justify-between gap-2">
+                                      <span className="truncate">
+                                        {prod?.name ?? item.product_id} ×{' '}
+                                        {formatMilliQuantity(item.quantity_milli)}{' '}
+                                        {prod ? t(`units.${prod.unit}`) : ''}
+                                      </span>
+                                      <span className="shrink-0 font-medium tabular-nums">
+                                        {formatPaiseToINR(item.line_total_paise, { alwaysShowPaise: true })}
+                                      </span>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </m.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    )}
 
-                  {linkedItems.length > 0 && (
-                    <div className="space-y-1 rounded-[10px] bg-light-surface-container-low p-2 text-xs text-light-on-surface-variant">
-                      {linkedItems.map((item) => {
-                        const prod = productMap.get(item.product_id);
-                        return (
-                          <div key={item.id} className="flex items-center justify-between gap-2">
-                            <span className="truncate">
-                              {prod?.name ?? item.product_id} ×{' '}
-                              {formatMilliQuantity(item.quantity_milli)}{' '}
-                              {prod ? t(`units.${prod.unit}`) : ''}
-                            </span>
-                            <span className="shrink-0 font-medium tabular-nums">
-                              {formatPaiseToINR(item.line_total_paise, { alwaysShowPaise: true })}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {entry.note && (
-                    <p className="text-xs text-light-on-surface-variant">{entry.note}</p>
-                  )}
-                </CardContent>
-              </Card>
+                    {entry.note && (
+                      <p className="text-xs text-light-on-surface-variant">{entry.note}</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </StaggerItem>
             );
           })
         )}

@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
 import { AnimatePresence, LazyMotion, MotionConfig, domAnimation } from 'motion/react';
-import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { BottomNav } from '@/components/BottomNav';
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { PageTransition } from '@/components/motion/MotionPrimitives';
+import { Sidebar } from '@/components/Sidebar';
 import { StatusHeader } from '@/components/StatusHeader';
 import { AddTransactionScreen } from '@/screens/AddTransactionScreen';
 import { BarcodeScannerScreen } from '@/screens/BarcodeScannerScreen';
@@ -77,35 +78,33 @@ export function App() {
     };
   }, [authStatus, setBrowserOnline, runSync]);
 
-  if (authStatus === 'checking') {
-    return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          <LoadingScreen onComplete={() => {}} />
-        </MotionConfig>
-      </LazyMotion>
-    );
-  }
-
-  if (authStatus === 'unauthenticated') {
-    return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          {authView === 'signup' ? (
-            <SignUpScreen />
-          ) : authView === 'login' ? (
-            <LoginScreen />
-          ) : authView === 'forgot' ? (
-            <ForgotPasswordScreen />
+  return (
+    <LazyMotion features={domAnimation}>
+      <MotionConfig reducedMotion="user">
+        <AnimatePresence mode="wait" initial={false}>
+          {authStatus === 'checking' ? (
+            <PageTransition key="auth-checking">
+              <LoadingScreen onComplete={() => {}} />
+            </PageTransition>
+          ) : authStatus === 'unauthenticated' ? (
+            <PageTransition key={`auth-${authView}`}>
+              {authView === 'signup' ? (
+                <SignUpScreen />
+              ) : authView === 'login' ? (
+                <LoginScreen />
+              ) : authView === 'forgot' ? (
+                <ForgotPasswordScreen />
+              ) : (
+                <WelcomeScreen />
+              )}
+            </PageTransition>
           ) : (
-            <WelcomeScreen />
+            <AuthenticatedWorkspace key={authSession?.merchantId ?? 'merchant'} />
           )}
-        </MotionConfig>
-      </LazyMotion>
-    );
-  }
-
-  return <AuthenticatedWorkspace key={authSession?.merchantId ?? 'merchant'} />;
+        </AnimatePresence>
+      </MotionConfig>
+    </LazyMotion>
+  );
 }
 
 function AuthenticatedWorkspace() {
@@ -117,79 +116,48 @@ function AuthenticatedWorkspace() {
 
   if (enteringMain) {
     return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          <LoadingScreen onComplete={finishEnterMain} />
-        </MotionConfig>
-      </LazyMotion>
+      <PageTransition key="entering-main">
+        <LoadingScreen onComplete={finishEnterMain} />
+      </PageTransition>
     );
   }
 
   if (!unlocked) {
     return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          <IntroScreen />
-        </MotionConfig>
-      </LazyMotion>
+      <PageTransition key="intro-gate">
+        <IntroScreen />
+      </PageTransition>
     );
   }
 
-  if (activeTab === 'add_transaction') {
+  if (
+    activeTab === 'add_transaction' ||
+    activeTab === 'barcode_scanner' ||
+    activeTab === 'billing' ||
+    activeTab === 'sync' ||
+    activeTab === 'login'
+  ) {
     return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
-            <AddTransactionScreen />
-          </div>
-        </MotionConfig>
-      </LazyMotion>
-    );
-  }
-
-  if (activeTab === 'barcode_scanner') {
-    return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
-            <BarcodeScannerScreen />
-          </div>
-        </MotionConfig>
-      </LazyMotion>
-    );
-  }
-
-  if (activeTab === 'billing') {
-    return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
-            <BillingScreen />
-          </div>
-        </MotionConfig>
-      </LazyMotion>
-    );
-  }
-
-  if (activeTab === 'sync') {
-    return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          <div className="mx-auto min-h-dvh max-w-md bg-light-surface">
-            <SyncStatusScreen />
-          </div>
-        </MotionConfig>
-      </LazyMotion>
-    );
-  }
-
-  if (activeTab === 'login') {
-    return (
-      <LazyMotion features={domAnimation}>
-        <MotionConfig reducedMotion="user">
-          <LoginScreen />
-        </MotionConfig>
-      </LazyMotion>
+      <div className="flex min-h-dvh w-full bg-[#0B1020]">
+        <Sidebar />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AnimatePresence mode="wait" initial={false}>
+            <PageTransition key={`full-${activeTab}`} className="mx-auto w-full max-w-4xl flex-1">
+              {activeTab === 'add_transaction' ? (
+                <AddTransactionScreen />
+              ) : activeTab === 'barcode_scanner' ? (
+                <BarcodeScannerScreen />
+              ) : activeTab === 'billing' ? (
+                <BillingScreen />
+              ) : activeTab === 'sync' ? (
+                <SyncStatusScreen />
+              ) : (
+                <LoginScreen />
+              )}
+            </PageTransition>
+          </AnimatePresence>
+        </div>
+      </div>
     );
   }
 
@@ -199,43 +167,37 @@ function AuthenticatedWorkspace() {
       : activeTab;
 
   return (
-    <LazyMotion features={domAnimation}>
-      <MotionConfig reducedMotion="user">
-        <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-light-surface">
-          <StatusHeader />
+    <div className="flex min-h-dvh w-full bg-[#0B1020]">
+      <Sidebar />
 
-          <main className="flex-1 px-4 pb-24 pt-4">
-            <AnimatePresence mode="wait" initial={false}>
-              <m.div
-                key={viewKey}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.12, ease: 'easeOut' }}
-              >
-                {activeTab === 'home' ? (
-                  <HomeScreen />
-                ) : activeTab === 'customers' ? (
-                  selectedCustomerId ? (
-                    <CustomerDetailScreen customerId={selectedCustomerId} />
-                  ) : (
-                    <CustomersScreen />
-                  )
-                ) : activeTab === 'inventory' ? (
-                  <InventoryScreen />
-                ) : activeTab === 'ledger' ? (
-                  <LedgerActivityScreen />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <StatusHeader />
+
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-24 pt-5 sm:px-6 md:pb-10 lg:px-8">
+          <AnimatePresence mode="wait" initial={false}>
+            <PageTransition key={viewKey}>
+              {activeTab === 'home' ? (
+                <HomeScreen />
+              ) : activeTab === 'customers' ? (
+                selectedCustomerId ? (
+                  <CustomerDetailScreen customerId={selectedCustomerId} />
                 ) : (
-                  <SettingsScreen />
-                )}
-              </m.div>
-            </AnimatePresence>
-          </main>
+                  <CustomersScreen />
+                )
+              ) : activeTab === 'inventory' ? (
+                <InventoryScreen />
+              ) : activeTab === 'ledger' ? (
+                <LedgerActivityScreen />
+              ) : (
+                <SettingsScreen />
+              )}
+            </PageTransition>
+          </AnimatePresence>
+        </main>
 
-          <BottomNav />
-        </div>
-      </MotionConfig>
-    </LazyMotion>
+        <BottomNav />
+      </div>
+    </div>
   );
 }
 

@@ -1,7 +1,10 @@
 import { type FormEvent, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, Globe, Lock, Mail, Phone, Store, User } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Globe, Loader2, Lock, Mail, Phone, Store, User } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { signUpMerchant } from '@/auth/authService';
+import { AnimatedBanner } from '@/components/motion/MotionPrimitives';
 import type { SupportedLocale } from '@/db/schemas';
 import { changeAppLanguage } from '@/i18n';
 import { useAppStore } from '@/store/appStore';
@@ -96,7 +99,8 @@ export function SignUpScreen() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-between gap-5 bg-light-surface px-4 py-5">
+    <div className="min-h-dvh w-full bg-[#0B1020] bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.16),_transparent_55%),_radial-gradient(ellipse_at_bottom_right,_rgba(139,92,246,0.12),_transparent_50%)] px-4 py-5">
+      <div className="mx-auto flex min-h-[calc(100dvh-2.5rem)] max-w-md flex-col justify-between gap-5">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <button
@@ -168,17 +172,20 @@ export function SignUpScreen() {
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="flex flex-col gap-3.5 rounded-[16px] border border-light-outline-variant bg-light-surface-container-lowest p-4"
+            className="flex flex-col gap-3.5 rounded-[16px] border border-light-outline-variant bg-light-surface-container-lowest p-4 shadow-xs"
             noValidate
           >
-            {errorMsg ? (
-              <div
-                role="alert"
-                className="rounded-[10px] border border-light-error/40 bg-light-error-container px-3 py-2 text-xs font-medium text-light-error"
-              >
-                {errorMsg}
-              </div>
-            ) : null}
+            <AnimatePresence>
+              {errorMsg ? (
+                <AnimatedBanner
+                  key="signup-error"
+                  role="alert"
+                  className="rounded-[10px] border border-light-error/40 bg-light-error-container px-3 py-2 text-xs font-medium text-light-error"
+                >
+                  {errorMsg}
+                </AnimatedBanner>
+              ) : null}
+            </AnimatePresence>
 
             <div className="flex flex-col gap-1">
               <label
@@ -336,13 +343,15 @@ export function SignUpScreen() {
               </div>
             </div>
 
-            <button
+            <m.button
               type="submit"
+              whileTap={{ scale: 0.98 }}
               disabled={submitting}
-              className="mt-1 h-12 w-full rounded-[12px] bg-light-primary font-body text-sm font-semibold text-light-on-primary transition-colors duration-120 hover:opacity-95 disabled:opacity-60"
+              className="mt-1 inline-flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] font-body text-sm font-semibold text-white shadow-md shadow-[#6366F1]/25 transition-all duration-150 hover:from-[#5558E6] hover:to-[#7C4DEF] disabled:opacity-60"
             >
-              {submitting ? t('auth.creatingAccount') : t('auth.createAccountCta')}
-            </button>
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              <span>{submitting ? t('auth.creatingAccount') : t('auth.createAccountCta')}</span>
+            </m.button>
           </form>
         )}
 
@@ -361,6 +370,7 @@ export function SignUpScreen() {
       <footer className="text-center font-body text-xs text-light-on-surface-variant">
         {t('loginScreen.footer')}
       </footer>
+      </div>
     </div>
   );
 }

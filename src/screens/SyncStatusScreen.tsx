@@ -1,6 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowLeft, CloudUpload, RefreshCw, Settings } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
+import { FINTECH_EASE, StaggerItem } from '@/components/motion/MotionPrimitives';
 import { Switch } from '@/components/ui/switch';
 import { db } from '@/db/database';
 import { DEFAULT_SYNC_STATE_KEY } from '@/db/repository';
@@ -72,7 +75,7 @@ export function SyncStatusScreen() {
 
         <span
           className={cn(
-            'inline-flex items-center rounded-full px-2.5 py-1 font-label text-[11px] font-semibold',
+            'inline-flex items-center rounded-full px-2.5 py-1 font-label text-[11px] font-semibold transition-colors duration-200',
             effectiveOnline
               ? 'bg-success-container text-on-success-container'
               : 'bg-warning-container text-on-warning-container',
@@ -84,18 +87,20 @@ export function SyncStatusScreen() {
 
       <main className="flex flex-1 flex-col gap-6 px-4 pb-8 pt-4">
         {/* Sync Overview Hero Card */}
-        <section className="flex flex-col gap-4 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4">
+        <section className="flex flex-col gap-4 rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest p-4 shadow-xs">
           <div className="flex items-center gap-3">
-            <div
+            <m.div
+              animate={syncStatus === 'syncing' ? { scale: [1, 1.07, 1] } : { scale: 1 }}
+              transition={{ duration: 1.2, repeat: syncStatus === 'syncing' ? Infinity : 0 }}
               className={cn(
-                'flex h-12 w-12 shrink-0 items-center justify-center rounded-full',
+                'flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-colors duration-200',
                 pendingOps.length > 0
                   ? 'bg-warning-container text-on-warning-container'
                   : 'bg-success-container text-on-success-container',
               )}
             >
               <CloudUpload className="h-6 w-6" aria-hidden="true" />
-            </div>
+            </m.div>
             <div>
               <h2 className="font-headline text-lg font-semibold text-light-on-surface">
                 {pendingOps.length > 0
@@ -136,11 +141,28 @@ export function SyncStatusScreen() {
             </div>
           </div>
 
-          <button
+          <AnimatePresence>
+            {syncStatus === 'syncing' && (
+              <m.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.16, ease: FINTECH_EASE }}
+                className="overflow-hidden"
+              >
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-light-surface-container">
+                  <div className="animate-progress-sweep h-full w-1/2 rounded-full bg-light-primary" />
+                </div>
+              </m.div>
+            )}
+          </AnimatePresence>
+
+          <m.button
             type="button"
+            whileTap={{ scale: 0.98 }}
             disabled={!effectiveOnline || syncStatus === 'syncing'}
             onClick={() => void runSync()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-light-primary px-4 py-3 font-label text-sm font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-light-primary px-4 py-3 font-label text-sm font-semibold text-light-on-primary transition-all duration-150 hover:bg-light-primary-container disabled:opacity-50"
           >
             <RefreshCw
               className={cn('h-4 w-4', syncStatus === 'syncing' && 'animate-spin')}
@@ -153,7 +175,7 @@ export function SyncStatusScreen() {
                   ? t('syncScreen.syncNowCount', { count: pendingOps.length })
                   : t('status.syncNow')}
             </span>
-          </button>
+          </m.button>
         </section>
 
         {/* Simulate Offline Mode Toggle */}
@@ -194,24 +216,26 @@ export function SyncStatusScreen() {
             </div>
           ) : (
             <div className="divide-y divide-light-outline-variant rounded-[12px] border border-light-outline-variant bg-light-surface-container-lowest">
-              {pendingOps.map((op) => (
-                <div key={op.id} className="flex items-center justify-between gap-3 p-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-title text-sm font-semibold text-light-on-surface">
-                      {op.entity_table} · {op.operation}
-                    </p>
-                    <p className="font-mono text-[11px] font-medium text-light-on-surface-variant">
-                      #{op.client_seq} ·{' '}
-                      {new Date(op.created_at).toLocaleTimeString([], {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </p>
+              {pendingOps.map((op, index) => (
+                <StaggerItem key={op.id} index={index}>
+                  <div className="flex items-center justify-between gap-3 p-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-title text-sm font-semibold text-light-on-surface">
+                        {op.entity_table} · {op.operation}
+                      </p>
+                      <p className="font-mono text-[11px] font-medium text-light-on-surface-variant">
+                        #{op.client_seq} ·{' '}
+                        {new Date(op.created_at).toLocaleTimeString([], {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                    </div>
+                    <span className="inline-flex shrink-0 items-center rounded-full bg-warning-container px-2 py-0.5 font-label text-[11px] font-semibold text-on-warning-container">
+                      {t('syncScreen.queuedBadge')}
+                    </span>
                   </div>
-                  <span className="inline-flex shrink-0 items-center rounded-full bg-warning-container px-2 py-0.5 font-label text-[11px] font-semibold text-on-warning-container">
-                    {t('syncScreen.queuedBadge')}
-                  </span>
-                </div>
+                </StaggerItem>
               ))}
             </div>
           )}

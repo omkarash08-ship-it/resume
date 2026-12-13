@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Check, Download, Fingerprint, KeyRound, Lock, LogOut, RefreshCw, UserCheck } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { useTranslation } from 'react-i18next';
 import { updateRemoteMerchantProfile } from '@/auth/authService';
 import { BackButton } from '@/components/BackButton';
+import { AnimatedBanner, StaggerSection } from '@/components/motion/MotionPrimitives';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -262,76 +264,83 @@ export function SettingsScreen() {
       </h2>
 
       {authSession ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <UserCheck className="h-4 w-4 text-light-primary" aria-hidden="true" />
-              <span>{t('settings.merchantProfileTitle')}</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-xs">
-            <div className="space-y-2 rounded-[10px] border border-light-outline-variant bg-light-surface-container-low p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-light-on-surface-variant">{t('settings.fullNameLabel')}</span>
-                <span className="font-semibold text-light-on-surface">
-                  {authSession.fullName || '—'}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-light-on-surface-variant">{t('settings.emailLabel')}</span>
-                <span className="font-medium text-light-on-surface">{authSession.email}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-light-on-surface-variant">{t('settings.merchantIdLabel')}</span>
-                <span className="font-mono text-[11px] text-light-on-surface">
-                  {authSession.merchantId.slice(0, 8)}…{authSession.merchantId.slice(-4)}
-                </span>
-              </div>
-            </div>
-
-            {confirmingLogout ? (
-              <div className="space-y-2.5 rounded-[10px] border border-light-warning/40 bg-light-warning-container p-3">
-                <p className="font-medium text-light-on-surface">
-                  {t('settings.logoutPendingWarning', { count: pendingOpsCount })}
-                </p>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="flex-1"
-                    disabled={loggingOut || !effectiveOnline}
-                    onClick={() => void handleSyncAndLogout()}
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    <span>{t('settings.syncAndLogoutBtn')}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="destructive"
-                    className="flex-1"
-                    disabled={loggingOut}
-                    onClick={() => void handleForceLogout()}
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    <span>{t('settings.logoutAnywayBtn')}</span>
-                  </Button>
+        <StaggerSection delay={0}>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-light-primary" aria-hidden="true" />
+                <span>{t('settings.merchantProfileTitle')}</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div className="space-y-2 rounded-[10px] border border-light-outline-variant bg-light-surface-container-low p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-light-on-surface-variant">{t('settings.fullNameLabel')}</span>
+                  <span className="font-semibold text-light-on-surface">
+                    {authSession.fullName || '—'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-light-on-surface-variant">{t('settings.emailLabel')}</span>
+                  <span className="font-medium text-light-on-surface">{authSession.email}</span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-light-on-surface-variant">{t('settings.merchantIdLabel')}</span>
+                  <span className="font-mono text-[11px] text-light-on-surface">
+                    {authSession.merchantId.slice(0, 8)}…{authSession.merchantId.slice(-4)}
+                  </span>
                 </div>
               </div>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full border-light-error/40 text-light-error hover:bg-light-error-container"
-                disabled={loggingOut}
-                onClick={() => void handleLogoutRequest()}
-              >
-                <LogOut className="h-4 w-4" />
-                <span>{t('settings.logoutBtn')}</span>
-              </Button>
-            )}
-          </CardContent>
-        </Card>
+
+              <AnimatePresence mode="wait" initial={false}>
+                {confirmingLogout ? (
+                  <AnimatedBanner
+                    key="logout-confirm"
+                    className="space-y-2.5 rounded-[10px] border border-light-warning/40 bg-light-warning-container p-3"
+                  >
+                    <p className="font-medium text-light-on-surface">
+                      {t('settings.logoutPendingWarning', { count: pendingOpsCount })}
+                    </p>
+                    <div className="flex flex-col gap-2 sm:flex-row">
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="flex-1"
+                        disabled={loggingOut || !effectiveOnline}
+                        onClick={() => void handleSyncAndLogout()}
+                      >
+                        <RefreshCw className={loggingOut ? 'h-3.5 w-3.5 animate-spin' : 'h-3.5 w-3.5'} />
+                        <span>{t('settings.syncAndLogoutBtn')}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        className="flex-1"
+                        disabled={loggingOut}
+                        onClick={() => void handleForceLogout()}
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        <span>{t('settings.logoutAnywayBtn')}</span>
+                      </Button>
+                    </div>
+                  </AnimatedBanner>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full border-light-error/40 text-light-error hover:bg-light-error-container"
+                    disabled={loggingOut}
+                    onClick={() => void handleLogoutRequest()}
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>{t('settings.logoutBtn')}</span>
+                  </Button>
+                )}
+              </AnimatePresence>
+            </CardContent>
+          </Card>
+        </StaggerSection>
       ) : null}
 
       <Card>
