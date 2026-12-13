@@ -2,6 +2,7 @@ import { History, Home, Package, Users } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
 import { FAST_SPRING } from '@/components/motion/MotionPrimitives';
+import { useIsDesktop } from '@/components/Sidebar';
 import { cn } from '@/lib/utils';
 import { useAppStore, type AppTab } from '@/store/appStore';
 
@@ -14,10 +15,12 @@ const NAV_ITEMS: Array<{ id: AppTab; labelKey: string; Icon: typeof Home }> = [
 
 export function BottomNav() {
   const { t } = useTranslation();
+  const isDesktop = useIsDesktop();
   const activeTab = useAppStore((s) => s.activeTab);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
 
   if (
+    isDesktop ||
     activeTab === 'add_transaction' ||
     activeTab === 'barcode_scanner' ||
     activeTab === 'billing' ||

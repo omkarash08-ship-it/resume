@@ -239,7 +239,7 @@ export function AddTransactionScreen() {
   return (
     <div className="flex min-h-dvh flex-col bg-light-surface">
       {/* Contextual Task Flow Header */}
-      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-light-outline-variant bg-light-surface-container-lowest px-4 py-3">
+      <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-[#293548] bg-[#111827]/95 px-4 py-3 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <button
             type="button"

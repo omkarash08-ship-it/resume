@@ -21,7 +21,7 @@ export function LoadingScreen({ onComplete, durationMs = 600 }: LoadingScreenPro
     <div
       role="status"
       aria-live="polite"
-      className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 bg-light-surface px-6 text-center"
+      className="flex min-h-dvh w-full flex-col items-center justify-center gap-6 bg-[#0B1020] bg-[radial-gradient(ellipse_at_center,_rgba(99,102,241,0.18),_transparent_60%)] px-6 text-center"
     >
       <m.div
         initial={{ opacity: 0, scale: 0.9 }}

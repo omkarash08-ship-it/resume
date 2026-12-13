@@ -78,7 +78,8 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-between gap-6 bg-light-surface px-4 py-6">
+    <div className="min-h-dvh w-full bg-[#0B1020] bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.16),_transparent_55%),_radial-gradient(ellipse_at_bottom_right,_rgba(139,92,246,0.12),_transparent_50%)] px-4 py-6">
+      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-md flex-col justify-between gap-6">
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <button
@@ -234,7 +235,7 @@ export function LoginScreen() {
             type="submit"
             whileTap={{ scale: 0.98 }}
             disabled={submitting}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-light-primary font-body text-sm font-semibold text-light-on-primary shadow-xs transition-all duration-150 hover:opacity-95 disabled:opacity-60"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] font-body text-sm font-semibold text-white shadow-md shadow-[#6366F1]/25 transition-all duration-150 hover:from-[#5558E6] hover:to-[#7C4DEF] disabled:opacity-60"
           >
             {submitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
             <span>{submitting ? t('auth.signingIn') : t('auth.signInCta')}</span>
@@ -256,6 +257,7 @@ export function LoginScreen() {
       <footer className="text-center font-body text-xs text-light-on-surface-variant">
         {t('loginScreen.footer')}
       </footer>
+      </div>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Cloud,
@@ -24,9 +24,36 @@ interface SidebarProps {
   className?: string;
 }
 
+export function useIsDesktop(): boolean {
+  const [isDesktop, setIsDesktop] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(min-width: 768px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia('(min-width: 768px)');
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener?.('change', update);
+    return () => mq.removeEventListener?.('change', update);
+  }, []);
+
+  return isDesktop;
+}
+
 export function Sidebar({ className }: SidebarProps) {
   const { t } = useTranslation();
+  const isDesktop = useIsDesktop();
   const [collapsed, setCollapsed] = useState(false);
+
+  if (!isDesktop) {
+    return null;
+  }
 
   const activeTab = useAppStore((s) => s.activeTab);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
@@ -73,13 +100,13 @@ export function Sidebar({ className }: SidebarProps) {
     { id: 'ledger', label: t('nav.ledger'), Icon: History, onClick: () => setActiveTab('ledger') },
     {
       id: 'billing',
-      label: t('home.quickBilling'),
+      label: 'Billing & GST',
       Icon: QrCode,
       onClick: () => openBilling(),
     },
     {
       id: 'barcode_scanner',
-      label: t('inventory.scanBarcode'),
+      label: 'Scanner',
       Icon: ScanBarcode,
       onClick: () => openBarcodeScanner('inventory'),
     },

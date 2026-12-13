@@ -178,7 +178,8 @@ export function IntroScreen() {
   }
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-between gap-6 bg-light-surface px-4 py-6">
+    <div className="min-h-dvh w-full bg-[#0B1020] bg-[radial-gradient(ellipse_at_top,_rgba(99,102,241,0.16),_transparent_55%),_radial-gradient(ellipse_at_bottom_right,_rgba(139,92,246,0.12),_transparent_50%)] px-4 py-6">
+      <div className="mx-auto flex min-h-[calc(100dvh-3rem)] max-w-md flex-col justify-between gap-6">
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
@@ -270,7 +271,7 @@ export function IntroScreen() {
             type="button"
             whileTap={{ scale: 0.97 }}
             onClick={() => setStep('pin')}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-light-primary px-4 py-3.5 font-label text-sm font-semibold text-light-on-primary shadow-xs transition-all duration-150 hover:bg-light-primary-container hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 py-3.5 font-label text-sm font-semibold text-white shadow-md shadow-[#6366F1]/25 transition-all duration-150 hover:from-[#5558E6] hover:to-[#7C4DEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1] focus-visible:ring-offset-2"
           >
             <span>{t('intro.next')}</span>
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -382,7 +383,7 @@ export function IntroScreen() {
               <button
                 type="submit"
                 disabled={biometricBusy}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-[10px] bg-light-primary px-4 py-3 font-label text-sm font-semibold text-light-on-primary transition-colors duration-120 hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] px-4 py-3 font-label text-sm font-semibold text-white shadow-md shadow-[#6366F1]/25 transition-all duration-150 hover:from-[#5558E6] hover:to-[#7C4DEF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6366F1] focus-visible:ring-offset-2 disabled:opacity-50"
               >
                 <span>{pinConfigured ? t('intro.unlockCta') : t('intro.setupCta')}</span>
               </button>
@@ -431,6 +432,7 @@ export function IntroScreen() {
         <CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />
         <span className="font-body text-xs">{t('loginScreen.footer')}</span>
       </footer>
+      </div>
     </div>
   );
 }

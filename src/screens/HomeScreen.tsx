@@ -308,7 +308,7 @@ export function HomeScreen() {
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-label text-xs font-semibold text-[#94A3B8]">
-                {t('nav.inventory')}
+                Inventory Value
               </span>
               <span className="flex h-8 w-8 items-center justify-center rounded-[10px] bg-[#06B6D4]/20 text-[#A5F3FC]">
                 <Package className="h-4 w-4" aria-hidden="true" />

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { CloudOff, RefreshCw, Settings, Wifi, WifiOff } from 'lucide-react';
 import * as m from 'motion/react-m';
 import { useTranslation } from 'react-i18next';
+import { useIsDesktop } from '@/components/Sidebar';
 import { db } from '@/db/database';
 import { DEFAULT_SETTINGS_ID } from '@/db/repository';
 import { cn } from '@/lib/utils';
@@ -9,6 +10,7 @@ import { useAppStore } from '@/store/appStore';
 
 export function StatusHeader() {
   const { t } = useTranslation();
+  const isDesktop = useIsDesktop();
   const activeTab = useAppStore((s) => s.activeTab);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
   const browserOnline = useAppStore((s) => s.browserOnline);
@@ -97,23 +99,25 @@ export function StatusHeader() {
           </span>
         </m.button>
 
-        <m.button
-          type="button"
-          whileTap={{ scale: 0.94 }}
-          onClick={() => setActiveTab('settings')}
-          className={cn(
-            'group inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 font-label text-[11px] font-semibold transition-all duration-150',
-            activeTab === 'settings'
-              ? 'border-[#8B5CF6]/60 bg-[#6366F1]/20 text-[#F8FAFC]'
-              : 'border-[#293548] bg-[#182338] text-[#94A3B8] hover:border-[#6366F1]/50 hover:text-[#F8FAFC]',
-          )}
-        >
-          <Settings
-            className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-45"
-            aria-hidden="true"
-          />
-          <span>{t('nav.settings')}</span>
-        </m.button>
+        {!isDesktop && (
+          <m.button
+            type="button"
+            whileTap={{ scale: 0.94 }}
+            onClick={() => setActiveTab('settings')}
+            className={cn(
+              'group inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 font-label text-[11px] font-semibold transition-all duration-150',
+              activeTab === 'settings'
+                ? 'border-[#8B5CF6]/60 bg-[#6366F1]/20 text-[#F8FAFC]'
+                : 'border-[#293548] bg-[#182338] text-[#94A3B8] hover:border-[#6366F1]/50 hover:text-[#F8FAFC]',
+            )}
+          >
+            <Settings
+              className="h-3.5 w-3.5 transition-transform duration-300 group-hover:rotate-45"
+              aria-hidden="true"
+            />
+            <span>{t('nav.settings')}</span>
+          </m.button>
+        )}
       </div>
     </header>
   );
